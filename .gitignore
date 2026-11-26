@@ -9,6 +9,8 @@
 /dependency_cache/
 /pip-cache/
 /data/**
+!/data/raw/
+!/data/raw/.gitkeep
 __pycache__/
 .ipynb_checkpoints/
 ~$*.docx
