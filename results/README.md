@@ -1,7 +1,0 @@
-# K?t qu? ???c ch?n
-
-B?ng cu?i: [advisor_combined/RESEARCH_TABLE.md](advisor_combined/RESEARCH_TABLE.md). `advisor_step1/` gi? b?ng/audit60 score g?c; `research_campaigns/.../evaluation/` gi? score/nh?n, b?ng paper v? bootstrap; `advisor_runs/` gi? ??i ch?ng b? sung v? hai run ki?m ch?ng nh? CPU/CUDA ri?ng bi?t. `runs/`/`comparisons/` gi? b?ng benchmark l?ch s?.
-
-Ch?y `python -B scripts/verify_repository.py` t? root ?? ??i chi?u dung l??ng/hash v?i Git index, ??c l?i score v? ki?m b?ng. Worker notebook, verbose log, trial kh?ng ch?n, full-proof index, model/cache v? ZIP ??y ?? gi? local.
-
-Manifest/record l?ch s? c? th? nh?c t?i model/validation score/split ch? c?n tr?n m?y. Clone m?i kh?ng ?? payload ?? resume; kh?ng s?a manifest ?? gi? l?p. Xem README ?? t?o campaign m?i.

@@ -1,26 +1,18 @@
 # Bước 08 — Benchmark Feedzai gốc trên Base
 
-Giải nén ZIP vào `D:\UIT\DS317`. Bên trong ZIP đã có thư mục `BAF_project`.
-Gói này thêm notebook 08 và các tài liệu mang tên step08; không thay `src`,
-notebook 01–07 hay kết quả đã chạy.
-
 ## Chạy
 
-1. Mở `BAF_project/notebooks/08_BAF_Feedzai_original.ipynb` bằng Notebook Editor.
-2. Chọn interpreter `D:\UIT\.venvs\ml-gpu\Scripts\python.exe`.
-3. Kiểm tra `data/raw/Base.csv` vẫn là bản đã dùng trước đây.
-4. Chọn **Restart Kernel → Run All**, để notebook chạy tới cell in đường dẫn ZIP.
+Cài môi trường và chuẩn bị Base.csv theo [README](../README.md). Mở notebook
+08 bằng kernel đó rồi Run All.
 
 Mặc định chạy toàn bộ Base, đủ 100 cấu hình, trên CPU với `n_jobs=10` như tác giả.
 Không dùng CUDA. Các cấu hình có thể yêu cầu tới 10.000 cây; không lấy thời gian
 chạy trên dữ liệu giả lập để ước lượng thời gian chạy toàn bộ Base.
 
-Notebook tự kiểm tra thư viện. Nếu thiếu các thư viện chính, notebook cài bằng
-đúng interpreter đang chọn. Optuna 2.10.0 và phần Group của Aequitas 0.42.0 nằm
-riêng trong `external/feedzai08_runtime/packages`, cùng một số phụ thuộc cần
-để import chúng. Phần này chỉ dùng sampler và Group, không dùng CLI/dashboard
-của hai package. Không cài các phụ thuộc Flask/dashboard cũ của Aequitas vào venv.
-Cache và TEMP/TMP của các tiến trình cài đặt nằm dưới project trên ổ D.
+Notebook dùng thư viện chính trong requirements. Các phụ thuộc của sampler
+Optuna 2.10.0 và phần Group của Aequitas 0.42.0 được cài riêng trong
+`external/feedzai08_runtime/packages` nếu lần kiểm tra import chưa đạt.
+Cache cài đặt nằm trong thư mục runtime của repo.
 
 Sau khi chạy, giữ ZIP trong `results/proofs` và lưu notebook 08 để tiện đọc.
 Không cần lưu notebook thủ công trước khi cell xuất proof chạy. Notebook bằng

@@ -14,7 +14,8 @@ from types import SimpleNamespace
 
 
 def check_run_selection(root):
-    notebook = json.loads((Path(root) / "notebooks/20_Original_dataset_weighting_checks.ipynb").read_text(encoding="utf-8"))
+    path = Path(root) / "notebooks/reproduction/history/20_Original_dataset_weighting_checks.ipynb"
+    notebook = json.loads(path.read_text(encoding="utf-8"))
     cells = ["".join(c["source"]) for c in notebook["cells"] if c["cell_type"] == "code"]
     source = next(s for s in cells if "def select_original_check_run(" in s)
     require_no_hardcoded = "original_checks_582e4a8ada1a" not in source

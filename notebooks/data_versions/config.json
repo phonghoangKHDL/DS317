@@ -1,0 +1,8 @@
+{
+  "base_csv": "data/raw/Base.csv",
+  "mode": "full",
+  "suites": ["all"],
+  "device": "auto",
+  "threads": 4,
+  "output_root": "results/data_versions_team"
+}

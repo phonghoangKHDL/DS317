@@ -1,35 +1,13 @@
 # Chạy bước 05 — GRU full
 
-Gói cập nhật chỉ thêm notebook 05 và tài liệu của bước này vào `BAF_project`.
-Không chép đè notebook 01–04, src, dữ liệu hay các kết quả đang có.
-Source vẫn là hai module `baf.py` và `gru.py` của gói BAF_project trước đó.
-
-## Giải nén
-
-ZIP có thư mục gốc `BAF_project`. Chạy PowerShell:
-
-```powershell
-Expand-Archive `
-  -LiteralPath "$env:USERPROFILE\Downloads\BAF_step05_full_GRU.zip" `
-  -DestinationPath "D:\UIT\DS317" -Force
-```
-
-Mở `D:\UIT\DS317\BAF_project\notebooks\05_BAF_GRU_full.ipynb`.
-Giữ `data/raw/Base.csv` như trước. Nếu giải nén thủ công, gộp thư mục BAF_project
-vào project đang có, tránh tạo `BAF_project/BAF_project`.
-
 ## Chạy
 
-1. Chọn kernel CPU đã chạy notebook 04. Nếu dùng GPU, chọn kernel venv GPU của bạn.
-2. Restart Kernel, kiểm tra DATA_PATH, rồi Run All **một lần**.
-3. Cell đầu in `sys.executable`, Torch/CUDA và kiểm tra đúng hai source đã dùng ở pilot.
-   Cell trước training kiểm tra đủ một triệu dòng và SHA-256 của Base.csv.
-4. Cuối lượt chạy, lưu notebook để giữ output giao diện. Không cần lưu trước cell xuất proof.
-5. Gửi notebook có output cùng ZIP mới trong `results/proofs/` để phân tích tiếp.
+Sau khi cài môi trường và đặt `data/raw/Base.csv` theo [README](../README.md),
+mở notebook 05, chọn kernel rồi Run All. Notebook kiểm tra SHA-256 của Base,
+tự chọn CUDA hoặc CPU và ghi hash source của checkout vào manifest.
 
-Notebook không tự tạo venv hay cài lại thư viện. Kernel CPU cũ dùng được.
-`device="auto"` chọn CUDA khi kernel đó có CUDA, còn lại dùng CPU.
-Đặt `device="cuda"` nếu muốn bắt buộc GPU; không thấy CUDA sẽ báo lỗi.
+Lượt đã qua audit được ghi nhận dưới `results/reproduction/` để notebook 06
+tự lấy. ZIP minh chứng được xuất dưới `results/proofs/`.
 
 ## Khối lượng và phạm vi
 

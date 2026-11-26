@@ -740,7 +740,7 @@ def research_subset(frame, limit, seed=42):
     return frame.iloc[np.sort(indices)].copy()
 
 
-def research_prepare(project, data_path, config, dataset_label="BAF_Base"):
+def research_prepare(project, data_path, config, dataset_label="BAF_Base", *, cache_root=None):
     """Prepare one train-only feature cache shared by every research method."""
     config.validate()
     project = Path(project).resolve()
@@ -764,7 +764,8 @@ def research_prepare(project, data_path, config, dataset_label="BAF_Base"):
         "pilot_eval": config.pilot_eval,
         "feature_rule": "drop fraud_bool/month; sentinel cleaning; fit core train only",
     }
-    cache = project / "results/research_data" / research_hash(plan)[:16]
+    cache_root = Path(cache_root) if cache_root is not None else project / "results/research_data"
+    cache = cache_root / research_hash(plan)[:16]
     if (cache / "COMPLETE.json").is_file():
         research_verify_cache(cache)
         print("DATA_CACHE_REUSED", cache)
@@ -2180,12 +2181,13 @@ def research_fit_lsr_auxiliary(study):
 
 
 def research_create_campaign(
-    project, data_path, config, resume=None, dataset_label="BAF_Base", suites=None
+    project, data_path, config, resume=None, dataset_label="BAF_Base", suites=None,
+    *, cache_root=None,
 ):
     config.validate()
     project = Path(project).resolve()
     research_sources(project)
-    cache = research_prepare(project, data_path, config, dataset_label)
+    cache = research_prepare(project, data_path, config, dataset_label, cache_root=cache_root)
     campaign = (
         Path(resume).resolve()
         if resume

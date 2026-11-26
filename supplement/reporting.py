@@ -231,19 +231,50 @@ def locate_evaluation(root, selected=None):
     return None
 
 
-def step1(root, source=None):
+def step1(root, source=None, *, output=None):
     root = Path(root)
-    output = root / "results/advisor_step1"
+    published = root / "results/advisor_step1"
+    output = Path(output) if output is not None else published
     source = locate_evaluation(root, source)
     if source:
         frame = score_audit(source, output)
     else:
-        provenance = read_json(output / "provenance.json")
-        if digest(output / "test_metrics_verified.csv") != provenance["metrics_sha256"]:
+        provenance = read_json(published / "provenance.json")
+        if digest(published / "test_metrics_verified.csv") != provenance["metrics_sha256"]:
             raise ValueError("Included audited metric file changed")
-        frame = pd.read_csv(output / "test_metrics_verified.csv")
+        frame = pd.read_csv(published / "test_metrics_verified.csv")
         print("REAGGREGATE_VERIFIED_METRICS; original score audit is in score_audit.csv")
     return summarize(frame, output)
+
+
+def run_identity(root, tag, config):
+    root = Path(root).resolve()
+    paths = ("src/baf.py", "src/gru.py", "supplement/reporting.py", "supplement/training.py")
+    source = {str(Path(name)): digest(root / name) for name in paths}
+    return {"version": VERSION, "tag": tag, "config": config, "source": source,
+            "environment": environment()}
+
+
+def run_directory(root, identity):
+    signature = hashlib.sha256(json.dumps(identity, sort_keys=True).encode()).hexdigest()[:12]
+    return Path(root).resolve() / "results/advisor_runs" / f"{identity['tag']}_{signature}"
+
+
+def completed_baf_metrics(root, tag, config):
+    identity = run_identity(root, tag, config)
+    run = run_directory(root, identity)
+    metrics_path = run / "evaluation/test_metrics.csv"
+    if not all(path.is_file() for path in (
+        metrics_path, run / "FROZEN.json", run / "manifest.json", run / "sha256.json",
+    )):
+        step = {"ce": "18", "sampling": "19"}[tag]
+        raise FileNotFoundError(f"Chạy hết notebook {step} cho campaign hiện tại trước.")
+    if read_json(run / "manifest.json") != identity:
+        raise ValueError(f"Run identity changed: {run}")
+    hashes = read_json(run / "sha256.json")
+    if digest(metrics_path) != hashes.get("evaluation/test_metrics.csv"):
+        raise ValueError(f"Bảng kết quả chưa được xuất hết hoặc đã thay đổi: {metrics_path}")
+    return metrics_path
 
 
 def launch(root, tag, config, cells):
@@ -252,11 +283,9 @@ def launch(root, tag, config, cells):
     root = Path(root).resolve()
     for module in ["nbformat", "IPython"]:
         __import__(module)
-    source = {str(p.relative_to(root)): digest(p) for p in
-              [root / "src/baf.py", root / "src/gru.py", root / "supplement/reporting.py", root / "supplement/training.py"]}
-    identity = {"version": VERSION, "tag": tag, "config": config, "source": source, "environment": environment()}
-    signature = hashlib.sha256(json.dumps(identity, sort_keys=True).encode()).hexdigest()[:12]
-    run = root / "results/advisor_runs" / f"{tag}_{signature}"
+    identity = run_identity(root, tag, config)
+    source = identity["source"]
+    run = run_directory(root, identity)
     run.mkdir(parents=True, exist_ok=True)
     manifest = run / "manifest.json"
     if manifest.exists() and read_json(manifest) != identity:

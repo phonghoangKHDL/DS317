@@ -212,7 +212,7 @@ def run_baf(root, run, kind, campaign=None, ratio=0.1):
 def verify_sources(root):
     """Verify author files against the lock retained in the original proof."""
     root = Path(root)
-    lock = report.read_json(root / "docs/advisor/source_lock.json")
+    lock = report.read_json(root / "docs/research_sources.json")
     records = []
     for tag in ["cb", "lre", "mwn"]:
         spec = lock[tag]

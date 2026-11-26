@@ -17,3 +17,5 @@ tqdm>=4.66,<5
 PyYAML>=6.0,<7
 seaborn>=0.13.2,<0.14
 torch>=2.6,<3
+imbalanced-learn>=0.14.2,<0.15
+filelock>=3.13,<4

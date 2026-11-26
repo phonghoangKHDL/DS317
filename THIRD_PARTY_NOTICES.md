@@ -13,6 +13,6 @@ Giữ attribution theo từng nguồn khóa, không áp một giấy phép chung
 | jhwjhw0123/Imbalance-XGBoost | `docs/research_sources.json`, imxgb | [LICENSE](docs/third_party/imxgb/LICENSE); tải source loss đúng hash, wrapper API hiện tại |
 | YunzeTong/latent-score-based-reweighting | `docs/research_sources.json`, lsr | Không thấy LICENSE trong checkout đã kiểm tra; không phân phối lại checkout/snapshot LSR ở GitHub. Giữ URL/commit/hash, kết quả và adapter của đồ án. Cần kiểm tra quyền nguồn trước khi phân phối lại mã tác giả. |
 
-Repo đầy đủ tải lúc chạy11, không phải submodule. `docs/advisor/upstream/` là reference CB/LRE/MWN khóa theo `source_lock.json`. Trainer MWN có `cuda(async=True)` không parse được trên Python hiện tại; giữ nguyên để đối chiếu, không import trainer. Không sửa reference để che lỗi cú pháp lịch sử.
+Notebook 11 tải repo nguồn khi chạy. Các file CB/LRE/MWN trong `docs/advisor/upstream/` được khóa theo `docs/research_sources.json`. Trainer MWN có `cuda(async=True)` nên chỉ dùng để đối chiếu mã lịch sử.
 
 BAF/MNIST/CIFAR-10 không đóng kèm; lấy nguồn trong README/code và theo điều khoản từng dataset. Khảo sát paper/workbook giữ ở `references/survey_20261026/`. Kết quả BAF có adaptation, không thay cho kết quả paper gốc.

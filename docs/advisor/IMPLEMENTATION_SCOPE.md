@@ -2,7 +2,7 @@
 
 ## Nguồn gốc
 
-Các file tác giả đi kèm giữ nguyên byte từ proof cũ; hash đối chiếu `source_lock.json`.
+Các file tác giả đi kèm giữ nguyên byte từ proof cũ. Hash đối chiếu nằm trong [research_sources.json](../research_sources.json).
 Giấy phép/NOTICE của từng repository được giữ bên cạnh source.
 
 | Cơ chế | Nguồn | Cách sử dụng trong kiểm chứng |

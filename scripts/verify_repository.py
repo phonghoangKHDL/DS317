@@ -172,9 +172,8 @@ def check_results():
 
     original_fits = 0
     max_log_loss_difference = 0.0
-    for run in sorted((ROOT / "results/advisor_runs").glob("original_checks_*")):
-        if not run.is_dir():
-            continue
+    for name in ("original_checks_3848ef4489af", "original_checks_582e4a8ada1a"):
+        run = ROOT / "results/advisor_runs" / name
         table = pd.read_csv(run / "original_dataset_metrics.csv")
         require(len(table) == 15, f"Expected 15 small original-data fits: {run.name}")
         for row in table.to_dict("records"):

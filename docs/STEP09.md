@@ -1,20 +1,9 @@
 # Bước 09 — Chọn class weighting bằng validation
 
-## Cài vào project đang dùng
+## Chạy
 
-Giải nén ZIP vào **`D:\UIT\DS317`**. ZIP đã chứa thư mục `BAF_project`.
-Gói thêm notebook09, tài liệu/requirements riêng, và cập nhật `src/baf.py`.
-Không thay `src/gru.py`, data, notebook01–08 hoặc các run đã lưu.
-Project vẫn dùng hai module chính `baf.py` và `gru.py`.
-
-Mở `notebooks/09_BAF_class_weight_selection.ipynb`, chọn
-`D:\UIT\.venvs\ml-gpu\Scripts\python.exe`, rồi **Restart Kernel → Run All**.
-Mặc định chạy CPU với 4 thread. GPU không tham gia lượt này.
-Kernel đang giữ source cũ sẽ được reload, và notebook kiểm tra hash source trước khi chạy.
-
-Các thư viện chính đã dùng ở bước trước. Nếu thiếu, notebook cài bằng đúng
-interpreter đang chọn, với cache/TEMP/TMP dưới project trên ổ D.
-Notebook09 không dùng runtime Optuna/Aequitas của bước08 và không thay PyTorch.
+Chuẩn bị theo [README](../README.md), mở notebook 09 bằng kernel đã cài
+requirements rồi Run All. Mặc định chạy CPU với 4 thread.
 
 ## Thí nghiệm
 
@@ -90,18 +79,9 @@ Heartbeat mỗi 15 giây cũng hoạt động trong giai đoạn tạo histogram
 `DONE` nghĩa là model, dự đoán validation và JSON record đã hoàn tất.
 `CACHE` nghĩa là record đã được kiểm tra và dùng lại.
 
-Mặc định mỗi Run All tạo thư mục `weighting_study_<time>_<uuid>` mới.
-Nếu bị ngắt:
-
-1. Giữ nguyên thư mục run đã in ở cell cấu hình.
-2. Điền đường dẫn đó vào `RESUME_RUN`.
-3. Giữ nguyên CONFIG, data, source và phiên bản thư viện.
-4. Restart Kernel → Run All.
-
-Run đang dở chỉ dùng lại các fit có record hoàn chỉnh và artifact/hash hợp lệ.
-Fit chưa hoàn tất sẽ chạy lại. Thay dữ liệu, candidate plan, thread, version,
-source hoặc tham số sẽ bị từ chối thay vì trộn hai thí nghiệm.
-Run đã hoàn tất được giữ lại và có thể kiểm lại/xuất lại proof, không train thêm.
+Nếu bị ngắt, giữ thư mục kết quả và Run All lại bằng cùng source, dữ liệu
+và môi trường. Notebook tự chọn đường dẫn trong `results/reproduction/`.
+Các fit có record và hash hợp lệ được dùng lại, fit dở sẽ chạy lại.
 
 ## Cố định lựa chọn trước test
 
@@ -158,20 +138,3 @@ chỉ để ép chạy. Các run/proof cũ đã lưu vẫn giữ nguyên.
 
 `STEP09_VALIDATION.json` ghi kiểm thử bằng dữ liệu giả lập của người tạo gói,
 không phải kết quả full Base trên máy bạn.
-
-## Script giải nén bằng PowerShell
-
-```powershell
-$downloadFolder = Join-Path $env:USERPROFILE "Downloads"
-$zipFile = Get-ChildItem -LiteralPath $downloadFolder `
-    -Filter "BAF_step09_class_weighting*.zip" -File |
-    Sort-Object LastWriteTime -Descending |
-    Select-Object -First 1
-
-if ($null -eq $zipFile) {
-    throw "Chưa thấy ZIP bước09 trong Downloads."
-}
-
-Expand-Archive -LiteralPath $zipFile.FullName `
-    -DestinationPath "D:\UIT\DS317" -Force
-```

@@ -9,10 +9,10 @@
 /dependency_cache/
 /pip-cache/
 /data/**
-!/data/raw/
-!/data/raw/README.md
 __pycache__/
 .ipynb_checkpoints/
+~$*.docx
+/notebooks/data_versions/config.local.json
 .pytest_cache/
 .mypy_cache/
 .cache/
@@ -36,6 +36,9 @@ node_modules/
 credentials.json
 client_secret*.json
 # Historical handoff/audit files retained on the original machine.
+/notebooks/data_versions/legacy_batch/
+/DS317_Thuyet_minh_BAF(2).docx
+/DS317_Phu_luc_thuyet_minh_BAF(1).docx
 /README_ADVISOR.md
 /README_RESEARCH_11_16.md
 /docs/SOURCE_GUIDE.md
@@ -229,7 +232,6 @@ client_secret*.json
 !/results/research_campaigns/weighting_research_20261028_214637_b9a2294e/suites/lsr/evidence/dependency_repairs/20261029_085014_b8b6b40f/
 !/results/research_campaigns/weighting_research_20261028_214637_b9a2294e/suites/meta/evidence/dependency_repairs/20261029_085014_b8b6b40f/
 !/results/research_campaigns/weighting_research_20261028_214637_b9a2294e/suites/xgboost/evidence/dependency_repairs/20261029_085014_b8b6b40f/
-!/results/README.md
 !/results/advisor_combined/RESEARCH_TABLE.md
 !/results/advisor_combined/all_metrics_mean_sd.csv
 !/results/advisor_combined/group_support.csv

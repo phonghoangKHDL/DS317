@@ -1,24 +1,9 @@
 # Bước07: chạy trực tiếp GRU của tác giả
 
-Giải nén vào D:\UIT\DS317, gộp thư mục BAF_project. Gói chỉ thêm notebook07,
-các gói nbformat/IPython/tqdm và tài liệu. Không thay src hoặc notebook đã chạy.
-
-## Cài thêm thư viện nhỏ trong venv chung ở D
-
-Chạy PowerShell:
-
-```powershell
-Set-Location "D:\UIT\DS317\BAF_project"
-New-Item -ItemType Directory -Force -Path "D:\pip-cache", "D:\pip-temp" | Out-Null
-$env:PIP_CACHE_DIR = "D:\pip-cache"
-$env:TEMP = "D:\pip-temp"
-$env:TMP = "D:\pip-temp"
-& "D:\UIT\.venvs\ml-gpu\Scripts\python.exe" -m pip install "nbformat>=5.10" "ipython>=8.20" "tqdm>=4.66"
-```
-
-Cần Git trên PATH. Mở notebook07, chọn kernel D:\UIT\.venvs\ml-gpu\Scripts\python.exe,
-Restart Kernel rồi Run All. Notebook sẽ clone từ GitHub vào external và checkout đúng commit.
-Giữ máy thức. Không chạy lại cell training trên cùng run nếu đã hoàn tất.
+Chuẩn bị Git, môi trường và Base.csv theo [README](../README.md). Chọn kernel
+đã cài requirements rồi Run All. Notebook lấy mã GRU ở commit đã khóa và
+dùng CUDA nếu kernel thấy GPU, nếu không sẽ chạy CPU. Tổng 77 epoch có thể
+mất nhiều giờ trên CPU.
 
 ## Phạm vi và khác biệt được công bố
 
