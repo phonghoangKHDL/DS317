@@ -68,17 +68,27 @@ Hash của bản dùng trong đồ án là `7bf10a37ce07e72e14c1b09e5efee3d27261
 
 1. **Chạy notebook 01 của phiên bản được giao.** Mở `notebooks/data_versions/<Vn>/01_prepare_data.ipynb` và bấm **Run All**. V1 đọc và kiểm tra `Base.csv`. Runner tạo cache V1 ở lần đầu chạy phương pháp. V2–V6 tạo dữ liệu đã xử lý ở bước 01 và in số hồ sơ từng lớp.
 2. **Chạy notebook 02–18.** Đặt `DATA_VERSION` trong ô đầu của từng notebook rồi bấm **Run All**. Ví dụ, người làm V4 chạy notebook 01 trong thư mục V4, rồi đặt `DATA_VERSION = "V4"` trong notebook 02 và các notebook còn lại. Người làm V1 giữ `DATA_VERSION = "V1"`. Các notebook phương pháp dùng chung dữ liệu đã chuẩn bị. [Ví dụ bước 01 của V4](notebooks/data_versions/V4/01_prepare_data.ipynb) · [Notebook 02](notebooks/reproduction/methods/02_lgbm_none.ipynb) · [Thư mục notebook phương pháp](notebooks/reproduction/methods/)
-3. **Chốt theo AP tháng 6.** Giữ `EVALUATE_MONTH_7 = False` trong lượt Run All đầu tiên. Mỗi notebook ghi `FROZEN.json` và `validation_ranking.csv`. Sau khi nhóm chốt theo AP tháng 6, đặt `EVALUATE_MONTH_7 = True` và chạy riêng ô cuối của notebook cần đánh giá tháng 7. Nếu đã mở kernel mới, chạy lại ô cấu hình và khởi tạo trước.
 
 Notebook **02–03** chạy LightGBM, **04–11** chạy nhóm loss gồm LDAM–DRW, **12–14** chạy CE batch 256 và meta-weighting, **15–17** chạy XGBoost, còn **18** chạy LSR. Chạy đủ 02–18 để có **22 cấu hình** cho phiên bản của mình.
 
 Cấu hình mặc định dùng `mode: "full"` và `suites: ["all"]`. Cả nhóm giữ cùng commit và cấu hình khi chạy để gộp bảng kết quả. [Cấu hình chung](notebooks/data_versions/config.json) · [Thiết kế từng phiên bản](docs/DATA_VERSIONS.md)
 
-## 4. Gộp kết quả cho BI
+## 4. AP tháng 6 và AP tháng 7
+
+| Dữ liệu | Vai trò | Dùng kết quả thế nào |
+|---|---|---|
+| **Tháng 0–5** | Huấn luyện | Mô hình học từ dữ liệu giai đoạn này. Pipeline tính tham số tiền xử lý và áp dụng tăng cường trên tập huấn luyện. |
+| **Tháng 6** | Xác thực (`validation`) | Chọn cấu hình và ngưỡng cảnh báo cho từng phương pháp. Dùng AP tháng 6 để xếp hạng xác thực. |
+| **Tháng 7** | Đánh giá (`test`) | Đo AP và các chỉ số của mô hình đã chốt trên dữ liệu tháng kế tiếp. Dùng điểm này cho bảng kết quả đánh giá cuối. |
+
+1. **Lượt đầu, giữ `EVALUATE_MONTH_7 = False` và Run All.** Với từng phương pháp, notebook chọn ứng viên theo AP tháng 6 ở seed đầu, chạy cấu hình đã chọn qua các seed và lưu lựa chọn vào `FROZEN.json`. Xem AP trung bình tháng 6 trong `validation_ranking.csv`.
+2. **Sau khi nhóm đã tổng hợp AP tháng 6 của V1–V6, chạy đánh giá tháng 7.** Để có bảng so sánh đầy đủ, chạy bước này trên cả 17 notebook phương pháp của mỗi phiên bản. Trên máy đã huấn luyện, đặt `EVALUATE_MONTH_7 = True` và chạy riêng ô cuối. Nếu mở kernel mới, chạy ô cấu hình và ô khởi tạo trước. Notebook dùng mô hình và ngưỡng đã khóa để ghi `evaluation/test_summary.csv` và bổ sung các dòng tháng 7 vào CSV bàn giao. Giữ nguyên cấu hình đã chốt khi đọc kết quả tháng 7.
+
+## 5. Gộp kết quả cho BI
 
 Mỗi thành viên gửi các file `Vn_<phương pháp>.csv` trong `results/data_versions_team/full/<Vn>/methods/`. Ví dụ CSV LightGBM của V4 nằm ở `results/data_versions_team/full/V4/methods/lgbm_none/V4_lgbm_none.csv`.
 
 Người làm BI chép các CSV vào `results/data_versions_team/full/bi_inbox/` rồi chạy **Run All** notebook 19. [19_compare_versions.ipynb](notebooks/data_versions/19_compare_versions.ipynb)
 
 - `results/data_versions_team/full/validation_ranking_all.csv` chứa xếp hạng AP tháng 6.
-- `results/data_versions_team/full/bi_metrics.csv` chứa kết quả theo phiên bản, phương pháp, tập đánh giá và seed, kèm chỉ số theo nhóm tuổi.
+- `results/data_versions_team/full/bi_metrics.csv` chứa kết quả theo phiên bản, phương pháp và seed, kèm chỉ số theo nhóm tuổi. Lọc `split = validation` và `month = 6` để xem điểm xác thực. Lọc `split = test` và `month = 7` để xem điểm đánh giá sau khi đã chạy ô cuối.
