@@ -2,6 +2,12 @@
 
 Dự án so sánh các phương pháp xử lý mất cân bằng lớp trên sáu phiên bản của bộ dữ liệu Bank Account Fraud (BAF). Mỗi người phụ trách một phiên bản chạy **01 → 02–18**. Người tổng hợp kết quả chạy **19**.
 
+**Xem số liệu để viết báo cáo:** [bảng kết quả, EDA và biểu đồ](results/report/README.md). Bản tổng hợp có đầy đủ sáu phiên bản V1–V6. CCRW‑E được lưu như thực nghiệm bổ sung trên V1, kèm phân tích lỗi.
+
+**Cùng viết báo cáo:** [bàn giao, rà soát thuyết minh và chia đầu việc](docs/REPORT_HANDOFF.md) · [khung LaTeX tách chương](docs/report_outline/README.md).
+
+**Demo web và dashboard:** [hướng dẫn chạy, so sánh V1–V6 và rà soát hồ sơ](demo/README.md).
+
 ## Cây thư mục dùng để chạy
 
 ```text
@@ -18,7 +24,10 @@ DS317/
 ├── scripts/                    # Chạy pipeline và nối notebook với mã dùng chung
 ├── src/                        # Đọc dữ liệu, mô hình và logic huấn luyện
 ├── supplement/                 # Tiền xử lý V1–V6 và tính chỉ số
-├── results/                    # Kết quả, cache và mô hình được lưu khi chạy
+├── results/
+│   ├── report/                 # Số liệu, biểu đồ và phân tích lỗi để viết báo cáo
+│   ├── data_versions_team/     # Đầu ra huấn luyện V1–V6 trên máy chạy
+│   └── ccrw_e/                 # Đầu ra CCRW-E trên máy chạy
 ├── docs/                       # Thiết kế thực nghiệm và hướng dẫn chi tiết
 ├── references/                 # Tài liệu tham khảo
 └── requirements.txt           # Các gói Python cần cài
@@ -90,5 +99,12 @@ Mỗi thành viên gửi các file `Vn_<phương pháp>.csv` trong `results/data
 
 Người làm BI chép các CSV vào `results/data_versions_team/full/bi_inbox/` rồi chạy **Run All** notebook 19. [19_compare_versions.ipynb](notebooks/data_versions/19_compare_versions.ipynb)
 
+Nếu đã có một CSV gộp theo phiên bản, đặt `Vn_bi_metrics.csv` tại `results/data_versions_team/full/Vn/`. Notebook 19 cũng đọc cách bàn giao này.
+
 - `results/data_versions_team/full/validation_ranking_all.csv` chứa xếp hạng AP tháng 6.
 - `results/data_versions_team/full/bi_metrics.csv` chứa kết quả theo phiên bản, phương pháp và seed, kèm chỉ số theo nhóm tuổi. Lọc `split = validation` và `month = 6` để xem điểm xác thực. Lọc `split = test` và `month = 7` để xem điểm đánh giá sau khi đã chạy ô cuối.
+
+## 6. Tìm số liệu và minh chứng
+
+- [Bộ số liệu báo cáo](results/report/README.md) tập trung EDA, các CSV V1–V6 đã xác minh và phân tích lỗi CCRW‑E. [Tình trạng bàn giao theo phiên bản](results/report/data_versions/coverage.csv).
+- [Bản đồ tệp dự án](docs/PROJECT_MAP.md) chỉ vị trí của notebook, kết quả, biểu đồ cũ và đầu ra giữ trên máy.

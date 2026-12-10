@@ -66,6 +66,18 @@ client_secret*.json
 /docs/validation/VALIDATION.json
 # New experiments and full local proofs are ignored by default.
 /results/**
+!/results/report/
+!/results/report/README.md
+!/results/report/SOURCE_MANIFEST.json
+!/results/report/eda/
+!/results/report/eda/*.csv
+!/results/report/eda/*.png
+!/results/report/data_versions/
+!/results/report/data_versions/*.csv
+!/results/report/data_versions/*.png
+!/results/report/ccrw_e/
+!/results/report/ccrw_e/*.csv
+!/results/report/ccrw_e/*.png
 !/results/advisor_combined/
 !/results/advisor_runs/
 !/results/advisor_step1/

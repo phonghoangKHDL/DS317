@@ -1,0 +1,16 @@
+seed,group,cw_only_fraud,ccrw_e_only_fraud,cw_only_legit,ccrw_e_only_legit
+42,overall,114,33,1085,362
+42,under_50,87,24,803,208
+42,50_or_older,27,9,282,154
+42,any_missing,114,33,1083,360
+42,no_missing,0,0,2,2
+317,overall,90,27,1019,351
+317,under_50,70,17,781,226
+317,50_or_older,20,10,238,125
+317,any_missing,90,27,1018,351
+317,no_missing,0,0,1,0
+2026,overall,90,19,973,334
+2026,under_50,68,11,743,195
+2026,50_or_older,22,8,230,139
+2026,any_missing,90,19,971,331
+2026,no_missing,0,0,2,3

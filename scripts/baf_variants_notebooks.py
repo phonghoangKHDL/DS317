@@ -179,6 +179,10 @@ class Experiment:
             for version in runner.VERSIONS
             for path in self.run_dir(version).glob(f"methods/*/{version}_*.csv")
         )
+        paths += [
+            path for version in runner.VERSIONS
+            if (path := self.run_dir(version) / f"{version}_bi_metrics.csv").is_file()
+        ]
         paths += sorted(
             path for path in (self.output / "bi_inbox").glob("*.csv")
             if path.name.split("_", 1)[0] in runner.VERSIONS
