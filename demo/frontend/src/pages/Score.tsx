@@ -3,7 +3,7 @@ import { AlertTriangle, CheckCircle2, Download, FileUp, Shuffle } from "lucide-r
 import { api, type CsvResult, type Field, type Overview, type Prediction, type Sample } from "../api";
 import { Card, Chart, DIVERGING, INK, Loading, Segmented, Select, axisStyle } from "../components/ui";
 import { FIELD_GROUPS, int, label, num, pct } from "../labels";
-import { PageHeader } from "../App";
+import { PageHeader } from "../components/ui";
 
 type Values = Record<string, string | number>;
 const strip = (s: Sample): Values => {

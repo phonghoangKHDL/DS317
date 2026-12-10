@@ -67,6 +67,22 @@ def pr_points(labels, scores, n=120):
     return [{"recall": float(recall[i]), "precision": float(precision[i])} for i in idx]
 
 
+def threshold_curve(labels, scores, n=160):
+    """Month-6 trade-off for the threshold page: alert rate, recall, FPR, precision per threshold."""
+    order = np.argsort(-scores)
+    sorted_scores, sorted_labels = scores[order], labels[order]
+    tp, fp = np.cumsum(sorted_labels), np.cumsum(1 - sorted_labels)
+    positives, negatives = labels.sum(), len(labels) - labels.sum()
+    cut = np.unique(np.geomspace(1, len(scores), n).astype(int)) - 1
+    return [{
+        "threshold": float(sorted_scores[i]),
+        "alert_rate": float((i + 1) / len(scores)),
+        "recall": float(tp[i] / positives),
+        "fpr": float(fp[i] / negatives),
+        "precision": float(tp[i] / (i + 1)),
+    } for i in cut]
+
+
 def feature_schema(raw_train):
     schema = []
     for column in raw_train.columns:
@@ -129,6 +145,14 @@ def main():
     samples = parts["test"].iloc[pick].drop(columns=["month"]).reset_index(drop=True)
     samples.insert(0, "application_id", [f"M7-{i:04d}" for i in pick])
 
+    # One simulated working day for the review app: a random 1/30 of month 7,
+    # with synthetic submission times (month 7 has no timestamps in BAF).
+    day_idx = np.sort(rng.choice(len(y_test), len(y_test) // 30, replace=False))
+    day = parts["test"].iloc[day_idx].drop(columns=["month"]).reset_index(drop=True)
+    seconds = np.sort(rng.integers(0, 24 * 3600, len(day)))
+    day.insert(0, "submitted_at", [f"{s // 3600:02d}:{s % 3600 // 60:02d}" for s in seconds])
+    day.insert(0, "application_id", [f"HS-{7_000_000 + i}" for i in day_idx])
+
     gain = model.booster_.feature_importance("gain")
     importance = sorted(
         ({"feature": f, "gain": float(g)} for f, g in zip(model.booster_.feature_name(), gain)),
@@ -138,6 +162,7 @@ def main():
     # LightGBM's C writer fails on non-ASCII paths (e.g. "Đại học"), so write from Python.
     (ARTIFACTS / "model.txt").write_text(model.booster_.model_to_string(), encoding="utf-8")
     samples.to_csv(ARTIFACTS / "samples.csv", index=False)
+    day.to_csv(ARTIFACTS / "day.csv", index=False)
     meta = {
         "model": "LightGBM (lgbm_none), data scenario V1",
         "seed": SEED,
@@ -151,6 +176,7 @@ def main():
         "metrics": metrics,
         "months": months,
         "pr_curve_test": pr_points(y_test, scores["test"]),
+        "threshold_curve": threshold_curve(parts["validation"].fraud_bool.to_numpy(), scores["validation"]),
         "importance": importance,
         "categorical_vocab": vocab,
         "feature_order": list(train.columns),

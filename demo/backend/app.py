@@ -18,6 +18,8 @@ import io
 import json
 import os
 import sys
+import threading
+from datetime import datetime
 from pathlib import Path
 
 import lightgbm as lgb
@@ -196,6 +198,115 @@ def experiments():
         "suites": SUITE_LABELS,
         "rows": frame.to_dict(orient="records"),
     }
+
+
+# ---------------------------------------------------------------- review app
+# A simulated working day (1/30 of month 7, see train_model.py) scored once at startup.
+DAY = pd.read_csv(ARTIFACTS / "day.csv")
+DAY_RESULTS = score(DAY.to_dict(orient="records"), top_k=8)
+DAY_INDEX = {aid: i for i, aid in enumerate(DAY["application_id"])}
+DECISIONS_FILE = ARTIFACTS / "decisions.json"
+ACTIONS = {"approve", "verify", "reject"}
+_lock = threading.Lock()
+
+
+def _decisions() -> dict:
+    if DECISIONS_FILE.is_file():
+        return json.loads(DECISIONS_FILE.read_text(encoding="utf-8"))
+    return {}
+
+
+def _level(ratio: float) -> str:
+    return "critical" if ratio >= 4 else "high" if ratio >= 2 else "review"
+
+
+def _case_summary(i: int, decisions: dict, threshold: float) -> dict:
+    row, res = DAY.iloc[i], DAY_RESULTS[i]
+    aid = row["application_id"]
+    return {
+        "id": aid,
+        "submitted_at": row["submitted_at"],
+        "probability": res["probability"],
+        "risk_ratio": res["probability"] / threshold,
+        "level": _level(res["probability"] / threshold),
+        "age": int(row["customer_age"]),
+        "source": row["source"],
+        "device_os": row["device_os"],
+        "payment_type": row["payment_type"],
+        "reasons": [d["feature"] for d in res["drivers"] if d["contribution"] > 0][:3],
+        "decision": decisions.get(aid),
+    }
+
+
+@app.get("/api/review/queue")
+def review_queue(threshold: float | None = None):
+    threshold = META["threshold"] if threshold is None else threshold
+    if not 0 < threshold < 1:
+        raise HTTPException(422, "Ngưỡng phải nằm trong (0, 1)")
+    decisions = _decisions()
+    flagged = [i for i, r in enumerate(DAY_RESULTS) if r["probability"] >= threshold]
+    cases = sorted((_case_summary(i, decisions, threshold) for i in flagged), key=lambda c: -c["probability"])
+    by_action = {a: sum(1 for c in cases if c["decision"] and c["decision"]["action"] == a) for a in ACTIONS}
+    decided = sum(by_action.values())
+    return {
+        "threshold": threshold,
+        "default_threshold": META["threshold"],
+        "day": {"n": len(DAY), "flagged": len(cases), "decided": decided,
+                "pending": len(cases) - decided, "by_action": by_action},
+        "cases": cases,
+    }
+
+
+@app.get("/api/review/case/{case_id}")
+def review_case(case_id: str, threshold: float | None = None):
+    if case_id not in DAY_INDEX:
+        raise HTTPException(404, "Không tìm thấy hồ sơ")
+    threshold = META["threshold"] if threshold is None else threshold
+    i = DAY_INDEX[case_id]
+    row = DAY.iloc[i]
+    record = {c: (None if pd.isna(row[c]) else row[c].item() if hasattr(row[c], "item") else row[c])
+              for c in FEATURES}
+    return {
+        **_case_summary(i, _decisions(), threshold),
+        "drivers": DAY_RESULTS[i]["drivers"],
+        "record": record,
+        "label": int(row["fraud_bool"]),
+    }
+
+
+class Decision(BaseModel):
+    action: str | None
+    note: str = ""
+
+
+@app.post("/api/review/case/{case_id}/decision")
+def review_decide(case_id: str, decision: Decision):
+    if case_id not in DAY_INDEX:
+        raise HTTPException(404, "Không tìm thấy hồ sơ")
+    if decision.action is not None and decision.action not in ACTIONS:
+        raise HTTPException(422, f"Quyết định phải là một trong {sorted(ACTIONS)}")
+    with _lock:
+        decisions = _decisions()
+        if decision.action is None:
+            decisions.pop(case_id, None)
+        else:
+            decisions[case_id] = {"action": decision.action, "note": decision.note[:500],
+                                  "at": datetime.now().strftime("%H:%M")}
+        DECISIONS_FILE.write_text(json.dumps(decisions, ensure_ascii=False, indent=1), encoding="utf-8")
+    return {"ok": True, "decision": decisions.get(case_id)}
+
+
+@app.post("/api/review/reset")
+def review_reset():
+    with _lock:
+        DECISIONS_FILE.unlink(missing_ok=True)
+    return {"ok": True}
+
+
+@app.get("/api/review/threshold-curve")
+def review_threshold_curve():
+    return {"default_threshold": META["threshold"], "max_fpr": META["max_fpr"],
+            "daily_applications": len(DAY), "curve": META["threshold_curve"]}
 
 
 if DIST.is_dir():

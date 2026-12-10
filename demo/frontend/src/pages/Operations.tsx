@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import type { Experiments, Overview } from "../api";
 import { Card, Chart, INK, Loading, SERIES, Stat, axisStyle } from "../components/ui";
 import { int, label, num, pct } from "../labels";
-import { PageHeader } from "../App";
+import { PageHeader } from "../components/ui";
 
 export default function OperationsPage({ overview, experiments, error }: {
   overview: Overview | null; experiments: Experiments | null; error: string | null;

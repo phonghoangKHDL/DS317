@@ -9,6 +9,16 @@ Web demo của nhóm 7 DS317.R11: backend **FastAPI** chấm điểm hồ sơ b�
 | Kịch bản × phương pháp | Heatmap 22 phương pháp × V1–V6, so sánh từng cặp kịch bản, bảng số liệu |
 | Vận hành & công bằng | Số hồ sơ phải rà soát, đường recall–precision, FPR theo nhóm tuổi, đặc trưng quan trọng |
 
+### App rà soát hồ sơ (`/app.html`)
+
+Ứng dụng cho nhân viên phòng chống gian lận, chạy trên một **ngày mô phỏng**: 3.228 hồ sơ (1/30 tháng 7, chọn ngẫu nhiên với seed 42) được chấm điểm khi khởi động backend.
+
+| Trang | Nội dung |
+|---|---|
+| Hàng đợi rà soát | Hồ sơ vượt ngưỡng, xếp theo rủi ro (Rất cao ≥ 4×, Cao ≥ 2×, Cần xem ≥ 1× ngưỡng). Xem lý do (SHAP), toàn bộ thông tin hồ sơ, rồi **Duyệt / Yêu cầu xác minh / Từ chối** kèm ghi chú. Phím tắt A/V/R, J/K. Quyết định lưu ở `demo/backend/artifacts/decisions.json`; nút "Làm lại từ đầu" xoá hết. Ô "Hiện đáp án" bật nhãn thật để trình bày |
+| Chấm hồ sơ mới | Chấm một hồ sơ nhập tay hoặc file CSV (dùng lại trang Chấm điểm) |
+| Ngưỡng cảnh báo | Kéo chọn số hồ sơ bị giữ/ngày, xem recall, tỉ lệ giữ nhầm (cảnh báo nếu > 5%), precision ước lượng trên tháng 6; áp dụng ngưỡng mới cho hàng đợi (lưu trong trình duyệt) |
+
 ## Chạy
 
 Cần Python 3.11+, Node 20+ và `Base.csv` của BAF. Chạy từ thư mục gốc repo.
@@ -22,7 +32,7 @@ py -3.11 -m venv .venv
 # 2. Frontend (build một lần)
 cd demo/frontend; npm install; npm run build; cd ../..
 
-# 3. Mở http://localhost:8000
+# 3. Mở http://localhost:8000 (báo cáo) hoặc http://localhost:8000/app.html (app rà soát)
 .\.venv\Scripts\python.exe -m uvicorn app:app --app-dir demo/backend --port 8000
 ```
 

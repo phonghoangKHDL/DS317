@@ -69,13 +69,3 @@ export default function App() {
     </div>
   );
 }
-
-export function PageHeader({ eyebrow, title, children }: { eyebrow: string; title: string; children?: React.ReactNode }) {
-  return (
-    <div className="mb-7">
-      <div className="text-[12.5px] font-semibold uppercase tracking-wider text-brand">{eyebrow}</div>
-      <h1 className="mt-1.5 text-[26px] font-semibold tracking-tight text-ink">{title}</h1>
-      {children && <p className="mt-2 max-w-3xl text-[14.5px] leading-relaxed text-ink-2">{children}</p>}
-    </div>
-  );
-}

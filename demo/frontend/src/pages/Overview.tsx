@@ -2,7 +2,7 @@ import { ArrowRight } from "lucide-react";
 import type { Experiments, Overview } from "../api";
 import { Card, Loading, Stat } from "../components/ui";
 import { int, num, pct } from "../labels";
-import { PageHeader } from "../App";
+import { PageHeader } from "../components/ui";
 
 const STEPS = [
   { title: "Dữ liệu gốc", body: "BAF Base: 1.000.000 hồ sơ, 30 đặc trưng, ~1,1% gian lận." },

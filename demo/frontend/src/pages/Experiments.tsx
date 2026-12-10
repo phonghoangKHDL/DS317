@@ -3,7 +3,7 @@ import { Trophy } from "lucide-react";
 import type { ExperimentRow, Experiments } from "../api";
 import { Card, Chart, DIVERGING, INK, Loading, SEQ_BLUE, Segmented, Select, axisStyle } from "../components/ui";
 import { METRICS, methodLabel, num, pct } from "../labels";
-import { PageHeader } from "../App";
+import { PageHeader } from "../components/ui";
 
 const SUITE_ORDER = ["lightgbm", "xgboost", "lsr", "losses", "meta"];
 

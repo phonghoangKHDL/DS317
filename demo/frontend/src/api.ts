@@ -67,3 +67,39 @@ export const api = {
     return request<CsvResult>("/predict-csv", { method: "POST", body: form });
   },
 };
+
+// ---------------------------------------------------------------- review app
+export type Level = "critical" | "high" | "review";
+export type Action = "approve" | "verify" | "reject";
+export type DecisionRecord = { action: Action; note: string; at: string };
+export type CaseSummary = {
+  id: string; submitted_at: string; probability: number; risk_ratio: number; level: Level;
+  age: number; source: string; device_os: string; payment_type: string; reasons: string[];
+  decision: DecisionRecord | null;
+};
+export type CaseDetail = CaseSummary & {
+  drivers: Driver[]; record: Record<string, string | number | null>; label: number;
+};
+export type Queue = {
+  threshold: number; default_threshold: number;
+  day: { n: number; flagged: number; decided: number; pending: number; by_action: Record<Action, number> };
+  cases: CaseSummary[];
+};
+export type CurvePoint = { threshold: number; alert_rate: number; recall: number; fpr: number; precision: number };
+export type ThresholdCurve = {
+  default_threshold: number; max_fpr: number; daily_applications: number; curve: CurvePoint[];
+};
+
+const json = (body: unknown): RequestInit => ({
+  method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+});
+
+export const review = {
+  queue: (threshold?: number) => request<Queue>(`/review/queue${threshold ? `?threshold=${threshold}` : ""}`),
+  case: (id: string, threshold?: number) =>
+    request<CaseDetail>(`/review/case/${id}${threshold ? `?threshold=${threshold}` : ""}`),
+  decide: (id: string, action: Action | null, note = "") =>
+    request<{ ok: boolean; decision: DecisionRecord | null }>(`/review/case/${id}/decision`, json({ action, note })),
+  reset: () => request<{ ok: boolean }>("/review/reset", { method: "POST" }),
+  curve: () => request<ThresholdCurve>("/review/threshold-curve"),
+};
