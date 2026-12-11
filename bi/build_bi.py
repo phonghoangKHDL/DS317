@@ -628,6 +628,12 @@ def aggregate_and_rank(
                 ranks.append(current_rank)
 
         sub["rank_m6"] = ranks
+        # Trong cùng một hạng (lệch < TIE_TOL), thứ tự không được phụ thuộc nhiễu float:
+        # ưu tiên phương pháp không phải LSR, rồi theo suite và tên phương pháp.
+        sub = sub.sort_values(
+            by=["rank_m6", "_is_lsr", "suite", "method"],
+            kind="mergesort",
+        ).reset_index(drop=True)
         rank_counts = sub["rank_m6"].value_counts().to_dict()
         sub["is_tied_m6"] = sub["rank_m6"].map(lambda r: rank_counts[r] > 1)
         sub["display_name"] = sub["method"].map(METHOD_DISPLAY_NAMES)
@@ -970,10 +976,8 @@ def generate_dynamic_insights(
         min_m = min(monthly, key=lambda x: x["fraud_share"])
         max_m = max(monthly, key=lambda x: x["fraud_share"])
         dataset_summary = (
-            f"Bộ dữ liệu Bank Account Fraud (BAF Base) gồm {fmt_int_vn(eda_data['total_rows'])} hồ sơ mở tài khoản "
-            f"trải dài {len(monthly)} tháng, trong đó gian lận chỉ chiếm {fmt_vn(eda_data['fraud_rate'] * 100, 1)}% "
-            f"({fmt_int_vn(eda_data['total_fraud'])} hồ sơ) và có {eda_data['missing_feature_count']} biến chứa giá trị thiếu — "
-            f"tạo tiền đề cho 6 kịch bản tiền xử lý V1–V6."
+            "Bộ dữ liệu Bank Account Fraud (BAF Base) mô phỏng bài toán phát hiện gian lận mở tài khoản ngân hàng: "
+            "tỷ lệ gian lận rất hiếm và một số trường bị trống nhiều, nên nhóm thiết kế 6 phiên bản tiền xử lý V1–V6 để đối chứng."
         )
         monthly_title = (
             f"Tỷ lệ gian lận tăng dần từ {fmt_vn(min_m['fraud_share'] * 100, 1)}% (tháng {min_m['month']}) "
@@ -1005,9 +1009,8 @@ def generate_dynamic_insights(
     top_suite = sc[-1] if sc else None
     low_suite = sc[0] if sc else None
     methods_summary = (
-        f"Nhóm thử nghiệm công bằng {methods_data['total_methods']} cấu hình thuộc {methods_data['total_suites']} họ phương pháp "
-        f"trên cả {n_versions} phiên bản dữ liệu và 3 seed (tổng cộng {methods_data['total_runs']} lượt huấn luyện) "
-        f"để tìm hướng xử lý mất cân bằng hiệu quả nhất."
+        f"Nhóm đánh giá công bằng {methods_data['total_methods']} cấu hình thuộc {methods_data['total_suites']} họ phương pháp "
+        f"trên cả {n_versions} phiên bản dữ liệu (trung bình 3 seed) để tìm cách xử lý mất cân bằng hiệu quả nhất."
     )
     if top_suite and low_suite:
         suite_compare_title = (
@@ -1184,32 +1187,32 @@ HTML_TEMPLATE = """<!DOCTYPE html>
   <script src="https://cdn.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.min.js"></script>
   <style>
     :root {
-      /* 1 meaningful banking-teal accent + warm refined neutrals */
-      --accent: #0E6B6E;
-      --accent-hover: #0A5255;
-      --accent-soft: #EDF7F7;
-      --accent-tint: #D7EEEE;
-      --accent-border: #B3DADA;
+      /* Modern Editorial Indigo: 1 accent color + cool neutral grays */
+      --accent: #3B4CCA;
+      --accent-hover: #2E3CA8;
+      --accent-soft: #EEF0FD;
+      --accent-tint: #DFE4FB;
+      --accent-border: #C5CEFA;
 
-      --bg: #F5F6F3;
+      --bg: #F7F8FC;
       --surface: #FFFFFF;
-      --surface-subtle: #F8F9F7;
-      --border: #E5E8E4;
-      --border-strong: #D0D6D1;
-      --text: #182026;
-      --text-secondary: #495660;
-      --text-muted: #6C7882;
-      --bar-muted: #A6B4BC;
+      --surface-subtle: #F8F9FD;
+      --border: #E6E9F2;
+      --border-strong: #CFD5E6;
+      --text: #111827;
+      --text-secondary: #4B5563;
+      --text-muted: #6B7280;
+      --bar-muted: #B8C0D0;
 
       /* Strictly 3 font sizes: large, regular, caption */
-      --fs-lg: 1.8125rem;   /* 29px: KPI hero numbers & page title */
+      --fs-lg: 1.75rem;     /* 28px: KPI hero numbers & page titles */
       --fs-base: 0.9375rem; /* 15px: headings, method names, body, table cells */
       --fs-sm: 0.8rem;      /* 12.8px: captions, badges, hints, footnotes */
 
       --radius: 14px;
       --radius-sm: 10px;
-      --shadow-card: 0 1px 2px rgba(24, 32, 38, 0.04), 0 6px 20px rgba(24, 32, 38, 0.035);
-      --shadow-hover: 0 4px 12px rgba(14, 107, 110, 0.08), 0 10px 26px rgba(24, 32, 38, 0.06);
+      --shadow-card: 0 1px 2px rgba(17, 24, 39, 0.035), 0 4px 16px rgba(17, 24, 39, 0.03);
+      --shadow-hover: 0 4px 12px rgba(59, 76, 202, 0.08), 0 8px 24px rgba(17, 24, 39, 0.05);
     }
 
     * {
@@ -1228,48 +1231,37 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       overflow-x: hidden;
     }
 
-    .top-bar {
-      height: 4px;
-      background: var(--accent);
-      width: 100%;
+    /* 2-Column Shell with Sticky Vertical Sidebar */
+    .app-shell {
+      display: grid;
+      grid-template-columns: 278px minmax(0, 1fr);
+      min-height: 100vh;
     }
 
-    /* Sticky header + 3-tab navigation */
-    .app-header {
+    .sidebar {
       background: var(--surface);
-      border-bottom: 1px solid var(--border);
+      border-right: 1px solid var(--border);
       position: sticky;
       top: 0;
+      height: 100vh;
+      padding: 28px 18px 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
       z-index: 100;
     }
 
-    .header-inner {
-      max-width: 1120px;
-      margin: 0 auto;
-      padding: 18px 24px 0;
+    .sidebar-brand {
       display: flex;
       flex-direction: column;
-      gap: 14px;
-    }
-
-    .header-top {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px 18px;
-    }
-
-    .hero-meta {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 10px;
+      gap: 6px;
+      padding: 0 4px;
     }
 
     .brand-pill {
       display: inline-flex;
       align-items: center;
+      align-self: flex-start;
       font-size: var(--fs-sm);
       font-weight: 600;
       color: var(--accent);
@@ -1279,9 +1271,119 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       padding: 3px 12px;
     }
 
-    .context-tag {
+    .sidebar-title {
+      font-size: var(--fs-base);
+      font-weight: 700;
+      color: var(--text);
+      line-height: 1.35;
+      margin-top: 4px;
+    }
+
+    .sidebar-sub {
       font-size: var(--fs-sm);
       color: var(--text-muted);
+    }
+
+    /* Vertical Tabs */
+    .main-tabs {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .main-tab-btn {
+      width: 100%;
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      font-family: inherit;
+      font-size: var(--fs-base);
+      font-weight: 600;
+      padding: 12px 14px;
+      border-radius: var(--radius-sm);
+      border-left: 3px solid transparent;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      text-align: left;
+      transition: color 0.14s ease, background-color 0.14s ease, border-color 0.14s ease;
+    }
+
+    .main-tab-btn:hover {
+      background: var(--surface-subtle);
+      color: var(--text);
+    }
+
+    .main-tab-btn.active {
+      background: var(--accent-soft);
+      color: var(--accent);
+      border-left-color: var(--accent);
+    }
+
+    .tab-num {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      font-size: var(--fs-sm);
+      font-weight: 700;
+      background: #EEF1F8;
+      color: var(--text-secondary);
+      flex-shrink: 0;
+    }
+
+    .main-tab-btn.active .tab-num {
+      background: var(--accent);
+      color: #FFFFFF;
+    }
+
+    .tab-text {
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+      min-width: 0;
+    }
+
+    .tab-label {
+      font-size: var(--fs-base);
+      font-weight: 600;
+      line-height: 1.3;
+      white-space: nowrap;
+    }
+
+    .tab-hint {
+      font-size: var(--fs-sm);
+      font-weight: 400;
+      color: var(--text-muted);
+      line-height: 1.3;
+    }
+
+    .main-tab-btn.active .tab-hint {
+      color: var(--accent);
+      opacity: 0.85;
+    }
+
+    .sidebar-footer {
+      margin-top: auto;
+      padding-top: 16px;
+      border-top: 1px solid var(--border);
+      font-size: var(--fs-sm);
+      color: var(--text-muted);
+      line-height: 1.5;
+    }
+
+    /* Main Content Area & Tab Panels */
+    .main-content {
+      min-width: 0;
+      padding: 36px 40px 64px;
+    }
+
+    .page-inner {
+      max-width: 980px;
+      margin: 0 auto;
     }
 
     .page-title {
@@ -1292,74 +1394,10 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       letter-spacing: -0.02em;
     }
 
-    /* Main Tabs */
-    .main-tabs {
-      display: flex;
-      gap: 6px;
-      overflow-x: auto;
-      scrollbar-width: none;
-    }
-
-    .main-tabs::-webkit-scrollbar {
-      display: none;
-    }
-
-    .main-tab-btn {
-      border: none;
-      background: transparent;
-      color: var(--text-muted);
-      font-family: inherit;
-      font-size: var(--fs-base);
-      font-weight: 600;
-      padding: 12px 18px;
-      cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      border-bottom: 3px solid transparent;
-      white-space: nowrap;
-      transition: color 0.14s ease, border-color 0.14s ease;
-    }
-
-    .main-tab-btn:hover {
-      color: var(--text);
-    }
-
-    .main-tab-btn.active {
-      color: var(--accent);
-      border-bottom-color: var(--accent);
-    }
-
-    .tab-num {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      width: 22px;
-      height: 22px;
-      border-radius: 50%;
-      font-size: var(--fs-sm);
-      font-weight: 700;
-      background: #EFF1EE;
-      color: var(--text-secondary);
-    }
-
-    .main-tab-btn.active .tab-num {
-      background: var(--accent);
-      color: #FFFFFF;
-    }
-
-    /* Page container & Tab panels */
-    .page {
-      max-width: 1120px;
-      width: 100%;
-      margin: 0 auto;
-      padding: 32px 24px 64px;
-    }
-
     .tab-panel {
       display: none;
       flex-direction: column;
-      gap: 32px;
+      gap: 28px;
     }
 
     .tab-panel.active {
@@ -1464,9 +1502,9 @@ HTML_TEMPLATE = """<!DOCTYPE html>
     }
 
     /* Tab 1: Dataset KPI Grid & Split Timeline */
-    .kpi-grid-4 {
+    .kpi-grid-3 {
       display: grid;
-      grid-template-columns: repeat(4, minmax(0, 1fr));
+      grid-template-columns: repeat(3, minmax(0, 1fr));
       gap: 16px;
     }
 
@@ -1507,12 +1545,12 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       height: 14px;
       border-radius: 999px;
       overflow: hidden;
-      background: #EEF0EC;
+      background: #EEF0F8;
       gap: 3px;
     }
 
-    .split-seg-train { background: #B8C4CA; }
-    .split-seg-val { background: #4C9597; }
+    .split-seg-train { background: #C9D0DF; }
+    .split-seg-val { background: #7C8BE0; }
     .split-seg-test { background: var(--accent); }
 
     .split-cards {
@@ -1654,7 +1692,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       justify-content: space-between;
       gap: 12px 20px;
       padding-bottom: 14px;
-      border-bottom: 1px solid #EEF0EC;
+      border-bottom: 1px solid var(--border);
     }
 
     .suite-title-row {
@@ -1684,18 +1722,6 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       font-size: var(--fs-sm);
       color: var(--text-muted);
       margin-top: 4px;
-    }
-
-    .suite-stat-box {
-      text-align: right;
-      flex-shrink: 0;
-    }
-
-    .suite-stat-num {
-      font-size: var(--fs-base);
-      font-weight: 700;
-      color: var(--accent);
-      font-variant-numeric: tabular-nums;
     }
 
     .suite-summary-text {
@@ -1770,24 +1796,6 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       font-size: var(--fs-sm);
       color: var(--text-secondary);
       line-height: 1.55;
-    }
-
-    .method-card-foot {
-      margin-top: auto;
-      padding-top: 8px;
-      border-top: 1px solid rgba(24, 32, 38, 0.06);
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 6px;
-      font-size: var(--fs-sm);
-      color: var(--text-muted);
-      font-variant-numeric: tabular-nums;
-    }
-
-    .method-card-foot strong {
-      color: var(--accent);
     }
 
     /* Next-step navigation bar */
@@ -1869,7 +1877,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       border: 2px solid var(--accent);
       padding: 19px 21px 17px;
       background: var(--accent-soft);
-      box-shadow: 0 4px 16px rgba(14, 107, 110, 0.10);
+      box-shadow: 0 4px 16px rgba(59, 76, 202, 0.10);
     }
 
     .card-top {
@@ -1893,7 +1901,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       font-size: var(--fs-sm);
       font-weight: 700;
       color: var(--text);
-      background: #EFF1EE;
+      background: #EEF0F8;
       border-radius: 7px;
       padding: 2px 9px;
       flex-shrink: 0;
@@ -1957,7 +1965,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
     .card-kpi-block {
       margin-top: auto;
       padding-top: 12px;
-      border-top: 1px solid #EEF0EC;
+      border-top: 1px solid var(--border);
       display: flex;
       flex-direction: column;
       gap: 3px;
@@ -2000,7 +2008,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       align-items: center;
       font-size: var(--fs-sm);
       color: var(--text-secondary);
-      background: #F1F3F0;
+      background: #F1F3FA;
       border: 1px solid var(--border-strong);
       border-radius: 999px;
       padding: 1px 10px;
@@ -2009,20 +2017,6 @@ HTML_TEMPLATE = """<!DOCTYPE html>
 
     .leader-card.active .warn-pill {
       background: #FFFFFF;
-    }
-
-    .card-cta {
-      font-size: var(--fs-sm);
-      color: var(--accent);
-      font-weight: 500;
-      opacity: 0;
-      transition: opacity 0.15s ease;
-      margin-left: auto;
-    }
-
-    .leader-card:hover .card-cta,
-    .leader-card.active .card-cta {
-      opacity: 1;
     }
 
     /* Click-to-open Detail Drawer */
@@ -2074,7 +2068,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
 
     .detail-metrics {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      grid-template-columns: repeat(3, minmax(0, 1fr));
       gap: 12px;
     }
 
@@ -2150,7 +2144,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       display: inline-flex;
       flex-wrap: wrap;
       gap: 4px;
-      background: #F0F2EE;
+      background: #EEF0F8;
       padding: 4px;
       border-radius: 999px;
       border: 1px solid var(--border);
@@ -2174,7 +2168,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
     .v-tab.active {
       background: var(--accent);
       color: #FFFFFF;
-      box-shadow: 0 1px 4px rgba(14, 107, 110, 0.25);
+      box-shadow: 0 1px 4px rgba(59, 76, 202, 0.25);
     }
 
     /* Clean 4-column tables */
@@ -2206,7 +2200,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
 
     table.clean-table td {
       padding: 13px 12px;
-      border-bottom: 1px solid #EEF0EC;
+      border-bottom: 1px solid var(--border);
       vertical-align: middle;
       font-size: var(--fs-base);
     }
@@ -2216,7 +2210,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
     }
 
     table.clean-table tbody tr:hover {
-      background: #F8FAF9;
+      background: var(--surface-subtle);
     }
 
     table.clean-table tbody tr.rank-leader {
@@ -2224,7 +2218,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
     }
 
     table.clean-table tbody tr.rank-leader:hover {
-      background: #E2F2F2;
+      background: #E4E8FC;
     }
 
     .col-rank { width: 68px; }
@@ -2277,6 +2271,12 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       line-height: 1.55;
     }
 
+    tr:not(.rank-leader) .tie-badge {
+      color: var(--text-muted);
+      border-color: var(--border);
+      background: var(--surface-subtle);
+    }
+
     .optimal-pill {
       display: inline-block;
       font-size: var(--fs-sm);
@@ -2300,7 +2300,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       flex: 1;
       max-width: 220px;
       height: 10px;
-      background: #EEF1EE;
+      background: #EEF0F8;
       border-radius: 999px;
       overflow: hidden;
     }
@@ -2430,27 +2430,18 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       padding: 11px 16px;
     }
 
-    .page-footer {
-      max-width: 1120px;
-      margin: 0 auto;
-      padding: 0 24px 40px;
-      text-align: center;
-      font-size: var(--fs-sm);
-      color: var(--text-muted);
-    }
-
     /* Floating hover tooltip */
     .hover-tip {
       position: fixed;
       z-index: 9999;
       pointer-events: none;
-      background: #182026;
+      background: #111827;
       color: #F8FAFC;
       border-radius: var(--radius-sm);
       padding: 14px 16px;
       min-width: 285px;
       max-width: 380px;
-      box-shadow: 0 12px 32px rgba(24, 32, 38, 0.24);
+      box-shadow: 0 12px 32px rgba(17, 24, 39, 0.24);
       font-size: var(--fs-sm);
       line-height: 1.55;
       display: none;
@@ -2486,8 +2477,28 @@ HTML_TEMPLATE = """<!DOCTYPE html>
 
     .svg-fallback { width: 100%; height: 100%; display: block; }
 
-    @media (max-width: 900px) {
-      .kpi-grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    @media (max-width: 960px) {
+      .app-shell { grid-template-columns: 1fr; }
+      .sidebar {
+        position: static;
+        height: auto;
+        border-right: none;
+        border-bottom: 1px solid var(--border);
+        padding: 16px 16px 14px;
+        gap: 14px;
+      }
+      .sidebar-footer { display: none; }
+      .main-tabs { flex-direction: row; flex-wrap: wrap; gap: 6px; }
+      .main-tab-btn {
+        width: auto;
+        flex: 1 1 auto;
+        border-left: none;
+        border-bottom: 2px solid transparent;
+        padding: 8px 12px;
+      }
+      .main-tab-btn.active { border-bottom-color: var(--accent); }
+      .tab-hint { display: none; }
+      .main-content { padding: 24px 16px 48px; }
       .cards-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .split-cards, .pillars-grid { grid-template-columns: 1fr; }
       .methods-grid { grid-template-columns: 1fr; }
@@ -2496,19 +2507,18 @@ HTML_TEMPLATE = """<!DOCTYPE html>
     }
 
     @media (max-width: 640px) {
-      .header-inner { padding: 14px 14px 0; gap: 10px; }
-      .page { padding: 22px 14px 40px; }
+      .main-content { padding: 20px 14px 40px; }
       .tab-panel { gap: 22px; }
       .section, .suite-block { padding: 18px 14px; }
       .summary-card { padding: 15px; }
       .ext-body { padding: 18px 14px; }
       details.extensions > summary { padding: 16px 14px; }
-      .kpi-grid-4, .cards-grid { grid-template-columns: 1fr; }
+      .kpi-grid-3, .cards-grid { grid-template-columns: 1fr; }
+      .detail-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .page-title { font-size: 1.35rem; }
-      .main-tabs { flex-wrap: wrap; gap: 2px; }
-      .main-tab-btn { padding: 8px 10px; font-size: var(--fs-sm); gap: 6px; }
+      .main-tab-btn { flex: 1 1 calc(50% - 6px); font-size: var(--fs-sm); gap: 8px; }
+      .tab-label { font-size: var(--fs-sm); white-space: normal; }
       .tab-num { width: 20px; height: 20px; }
-      .card-cta { display: none; }
       table.clean-table th, table.clean-table td { padding: 10px 6px; }
       .col-rank { width: 44px; }
       .col-method { width: auto; }
@@ -2523,354 +2533,325 @@ HTML_TEMPLATE = """<!DOCTYPE html>
   </style>
 </head>
 <body>
-  <div class="top-bar" aria-hidden="true"></div>
-
-  <!-- Persistent App Header + 3-Tab Navigation -->
-  <header class="app-header">
-    <div class="header-inner">
-      <div class="header-top">
-        <div>
-          <div class="hero-meta">
-            <span class="brand-pill">Đồ án DS317 · Nhóm 7</span>
-            <span class="context-tag">Phát hiện gian lận mở tài khoản ngân hàng (BAF Base)</span>
-          </div>
-          <h1 class="page-title" style="margin-top: 6px;">Phương pháp nào hiệu quả nhất cho từng phiên bản dữ liệu?</h1>
-        </div>
+  <div class="app-shell">
+    <!-- Persistent Vertical Left Sidebar Navigation -->
+    <aside class="sidebar">
+      <div class="sidebar-brand">
+        <span class="brand-pill">Đồ án DS317 · Nhóm 7</span>
+        <div class="sidebar-title">Phát hiện gian lận ngân hàng</div>
+        <div class="sidebar-sub">Bộ dữ liệu BAF Base · V1–V6</div>
       </div>
-      <nav class="main-tabs" role="tablist" aria-label="Các trang phân tích BI">
+
+      <nav class="main-tabs" role="tablist" aria-orientation="vertical" aria-label="Điều hướng các trang BI">
         <button type="button" class="main-tab-btn active" role="tab" data-tab="dataset" aria-selected="true" aria-controls="panel-dataset">
-          <span class="tab-num">1</span>Giới thiệu dữ liệu
+          <span class="tab-num">1</span>
+          <span class="tab-text">
+            <span class="tab-label">Giới thiệu dữ liệu</span>
+            <span class="tab-hint">BAF Base &amp; 6 phiên bản</span>
+          </span>
         </button>
         <button type="button" class="main-tab-btn" role="tab" data-tab="methods" aria-selected="false" aria-controls="panel-methods">
-          <span class="tab-num">2</span>Phương pháp đã dùng
+          <span class="tab-num">2</span>
+          <span class="tab-text">
+            <span class="tab-label">Phương pháp đã dùng</span>
+            <span class="tab-hint">5 họ &amp; 22 cấu hình</span>
+          </span>
         </button>
         <button type="button" class="main-tab-btn" role="tab" data-tab="results" aria-selected="false" aria-controls="panel-results">
-          <span class="tab-num">3</span>Kết quả &amp; Xếp hạng
+          <span class="tab-num">3</span>
+          <span class="tab-text">
+            <span class="tab-label">Kết quả &amp; Xếp hạng</span>
+            <span class="tab-hint">Chọn T6 · Báo cáo T7</span>
+          </span>
         </button>
       </nav>
-    </div>
-  </header>
 
-  <main class="page">
-    <!-- ================================================================ -->
-    <!-- TAB 1: GIỚI THIỆU DỮ LIỆU (DATASET OVERVIEW & V1-V6)             -->
-    <!-- ================================================================ -->
-    <div class="tab-panel active" id="panel-dataset" role="tabpanel">
-      <div class="summary-card">
-        <span class="summary-icon" aria-hidden="true">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14a9 3 0 0 0 18 0V5"/><path d="M3 12a9 3 0 0 0 18 0"/>
-          </svg>
-        </span>
-        <p class="summary-text" id="dataset-summary"></p>
+      <div class="sidebar-footer">
+        Trung bình 3 seed (42, 317, 2026) · Khóa ngưỡng FPR ≤ 5% ở tháng 6.
       </div>
+    </aside>
 
-      <!-- 4 Key Dataset Stats -->
-      <div class="kpi-grid-4" id="dataset-kpi-grid"></div>
-
-      <!-- Temporal Split Diagram -->
-      <section class="section" id="split-section">
-        <div>
-          <h2 class="section-title">Chia dữ liệu theo dòng thời gian để đánh giá đúng thực tế ngân hàng</h2>
-          <div class="section-caption">Mô hình học từ quá khứ (tháng 0–5), chọn cấu hình &amp; khóa ngưỡng ở tháng 6, rồi mới kiểm chứng khách quan trên tháng 7.</div>
-        </div>
-        <div class="split-bar" id="split-bar"></div>
-        <div class="split-cards" id="split-cards"></div>
-      </section>
-
-      <!-- EDA Chart 1: Monthly Fraud Rate -->
-      <section class="section" id="eda-monthly-section" style="display: none;">
-        <div class="section-head">
-          <div>
-            <h2 class="section-title" id="monthly-heading"></h2>
-            <div class="section-caption">Tỷ lệ hồ sơ gian lận (%) qua từng tháng · Rê chuột vào cột để xem tổng số hồ sơ và số ca gian lận.</div>
-          </div>
-          <div class="bar-legend">
-            <span class="bar-legend-item"><span class="legend-dot" style="background:var(--bar-muted)"></span>Huấn luyện (T0–T5)</span>
-            <span class="bar-legend-item"><span class="legend-dot" style="background:var(--accent)"></span>Xác thực &amp; Đánh giá (T6–T7)</span>
-          </div>
-        </div>
-        <div class="chart-box" id="fraud-month-chart"></div>
-      </section>
-
-      <!-- EDA Chart 2: Missing Features -->
-      <section class="section" id="eda-missing-section" style="display: none;">
-        <div>
-          <h2 class="section-title" id="missing-heading"></h2>
-          <div class="section-caption" id="missing-caption"></div>
-        </div>
-        <div class="missing-box" id="missing-feature-chart"></div>
-      </section>
-
-      <!-- 6 Data Versions Table + Sampling Chart -->
-      <section class="section">
-        <div>
-          <h2 class="section-title">Nhóm thiết kế 6 phiên bản dữ liệu (V1–V6) để tách riêng ảnh hưởng của ô trống và tăng cường mẫu</h2>
-          <div class="section-caption">Tăng cường dữ liệu (ROS, SMOTENC) chỉ áp dụng trên tập huấn luyện tháng 0–5; tháng 6 và tháng 7 giữ nguyên 100% hồ sơ thật.</div>
-        </div>
-        <div class="table-wrap">
-          <table class="clean-table" aria-label="Thiết kế 6 phiên bản dữ liệu V1-V6">
-            <thead>
-              <tr>
-                <th style="width: 82px;">Phiên bản</th>
-                <th style="width: 24%;">Kịch bản xử lý</th>
-                <th>Vai trò so sánh trong thực nghiệm</th>
-                <th class="num" style="width: 155px;">Gian lận tập train</th>
-              </tr>
-            </thead>
-            <tbody id="versions-overview-tbody"></tbody>
-          </table>
-        </div>
-        <div id="dataset-sampling-wrap" style="display: none; padding-top: 8px;">
-          <h3 class="section-title" id="dataset-sampling-heading" style="margin-bottom: 4px;"></h3>
-          <div class="section-caption" style="margin-bottom: 12px;">So sánh số hồ sơ gian lận gốc và hồ sơ gian lận được thêm mới ở từng phiên bản.</div>
-          <div class="sampling-box" id="dataset-sampling-chart"></div>
-        </div>
-      </section>
-
-      <div class="tab-footer-nav">
-        <button type="button" class="nav-btn-ghost" data-jump="results">Đi thẳng tới Kết quả &amp; Xếp hạng →</button>
-        <button type="button" class="nav-btn-primary" data-jump="methods">Tiếp theo: Xem 22 phương pháp đã dùng →</button>
-      </div>
-    </div>
-
-    <!-- ================================================================ -->
-    <!-- TAB 2: PHƯƠNG PHÁP ĐÃ DÙNG (5 SUITES & 22 METHODS CATALOG)       -->
-    <!-- ================================================================ -->
-    <div class="tab-panel" id="panel-methods" role="tabpanel">
-      <div class="summary-card">
-        <span class="summary-icon" aria-hidden="true">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/>
-          </svg>
-        </span>
-        <p class="summary-text" id="methods-summary"></p>
-      </div>
-
-      <!-- 3 Conceptual Pillars -->
-      <div class="pillars-grid">
-        <div class="pillar-card">
-          <span class="pillar-icon" aria-hidden="true">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22v-7"/><path d="M9 15l3-3 3 3"/><path d="M5 10l7-7 7 7"/></svg>
-          </span>
-          <div class="pillar-title">1. Mô hình cây quyết định (GBDT)</div>
-          <p class="pillar-desc">LightGBM và XGBoost chia nhánh trực tiếp trên dữ liệu bảng, chịu giá trị thiếu tự nhiên tốt và tích hợp nhanh trọng số lớp hoặc hàm mất mát tùy biến.</p>
-        </div>
-        <div class="pillar-card">
-          <span class="pillar-icon" aria-hidden="true">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8 12h8"/><path d="M12 8v8"/></svg>
-          </span>
-          <div class="pillar-title">2. Hàm mất mát chuyên biệt (MLP)</div>
-          <p class="pillar-desc">Giữ nguyên mạng nơ-ron MLP nhưng sửa cách tính lỗi (Focal, Class-Balanced, DRW, LDAM-DRW) để tăng hình phạt khi bỏ sót ca gian lận hiếm.</p>
-        </div>
-        <div class="pillar-card">
-          <span class="pillar-icon" aria-hidden="true">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18"/><path d="M5 8l7-5 7 5"/><path d="M5 16l7 5 7-5"/></svg>
-          </span>
-          <div class="pillar-title">3. Tự học trọng số mẫu (Meta &amp; LSR)</div>
-          <p class="pillar-desc">Không đặt trọng số cứng theo lớp mà tự ước lượng độ quan trọng từng hồ sơ qua meta-learning (LRE, MWN) hoặc mô hình sinh VAE + Diffusion (LSR).</p>
-        </div>
-      </div>
-
-      <!-- Suite Performance Overview Chart -->
-      <section class="section">
-        <div>
-          <h2 class="section-title" id="suite-compare-heading"></h2>
-          <div class="section-caption">Điểm AP tháng 7 cao nhất đạt được trong mỗi họ phương pháp (tổng hợp trên cả 6 phiên bản) · Rê chuột để xem cấu hình đạt đỉnh.</div>
-        </div>
-        <div class="suite-chart-box" id="suite-compare-chart"></div>
-      </section>
-
-      <!-- Detailed 5-Suite & 22-Method Explorer -->
-      <section class="section-bare">
-        <div class="section-head">
-          <div>
-            <h2 class="section-title">Chi tiết 5 họ phương pháp và 22 cấu hình đã thực nghiệm</h2>
-            <div class="section-caption">Chọn từng họ bên dưới để lọc nhanh · Các thẻ tô màu xanh là cấu hình từng đứng đầu tháng 6 ở ít nhất một phiên bản.</div>
-          </div>
-          <div class="suite-filters" id="suite-filters" role="tablist" aria-label="Lọc theo họ phương pháp"></div>
-        </div>
-        <div class="suites-list" id="suites-list"></div>
-      </section>
-
-      <!-- Fairness & Protocol Summary -->
-      <section class="section">
-        <div>
-          <h2 class="section-title">Nguyên tắc thực nghiệm để so sánh công bằng giữa 22 cấu hình</h2>
-          <div class="section-caption">Toàn bộ các phương pháp tuân thủ chung một quy trình khóa trước khi đánh giá tháng 7.</div>
-        </div>
-        <div class="split-cards">
-          <div class="split-card">
-            <div class="split-card-head">Khóa lựa chọn ở tháng 6</div>
-            <div class="split-card-desc">Siêu tham số và ngưỡng cảnh báo (mục tiêu FPR ≤ 5%) đều chốt từ tháng 6. Tháng 7 chỉ dùng đo kết quả báo cáo cuối.</div>
-          </div>
-          <div class="split-card">
-            <div class="split-card-head">Trung bình qua 3 seed cố định</div>
-            <div class="split-card-desc">Mỗi cấu hình chạy đủ 3 seed (42, 317, 2026) để đo cả hiệu quả trung bình lẫn độ ổn định (± độ lệch chuẩn).</div>
-          </div>
-          <div class="split-card">
-            <div class="split-card-head">Không rò rỉ dữ liệu tương lai</div>
-            <div class="split-card-desc">Trung vị, chuẩn hóa, mã hóa one-hot và tăng cường mẫu chỉ học từ tập huấn luyện tháng 0–5; không chạm vào tháng 6–7.</div>
-          </div>
-        </div>
-      </section>
-
-      <div class="tab-footer-nav">
-        <button type="button" class="nav-btn-ghost" data-jump="dataset">← Quay lại Giới thiệu dữ liệu</button>
-        <button type="button" class="nav-btn-primary" data-jump="results">Tiếp theo: Xem Kết quả &amp; Bảng xếp hạng →</button>
-      </div>
-    </div>
-
-    <!-- ================================================================ -->
-    <!-- TAB 3: KẾT QUẢ & XẾP HẠNG (CORE BI SECTIONS 5.1 - 5.4)           -->
-    <!-- ================================================================ -->
-    <div class="tab-panel" id="panel-results" role="tabpanel">
-      <div class="summary-card">
-        <span class="summary-icon" aria-hidden="true">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M9 18h6"/><path d="M10 22h4"/><path d="M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2z"/>
-          </svg>
-        </span>
-        <p class="summary-text" id="page-summary"></p>
-      </div>
-      <div class="guide-strip">
-        <span class="guide-item">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>
-          Chọn mô hình theo tháng 6, kiểm chứng độc lập trên tháng 7
-        </span>
-        <span class="guide-item">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/></svg>
-          AP càng cao, khả năng phát hiện gian lận càng tốt
-        </span>
-        <span class="guide-item">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
-          Rê chuột hoặc bấm thẻ để xem chi tiết
-        </span>
-      </div>
-
-      <!-- 5.1 Six Leader Cards -->
-      <section class="section-bare" aria-labelledby="cards-heading">
-        <div>
-          <h2 class="section-title" id="cards-heading"></h2>
-          <div class="section-caption">Mỗi thẻ hiển thị cấu hình thắng ở tháng 6 và điểm AP đạt được ở tháng 7 · Bấm vào thẻ để mở chi tiết và xem bảng xếp hạng.</div>
-        </div>
-        <div class="cards-grid" id="cards-grid"></div>
-        <div class="detail-panel" id="detail-panel" aria-live="polite"></div>
-      </section>
-
-      <!-- 5.2 Version Comparison Bar Chart -->
-      <section class="section" aria-labelledby="bar-heading">
-        <div class="section-head">
-          <div>
-            <h2 class="section-title" id="bar-heading"></h2>
-            <div class="section-caption">Điểm AP tháng 7 của phương pháp đứng đầu tháng 6 · Bấm vào cột để xem chi tiết phiên bản.</div>
-          </div>
-          <div class="bar-legend" id="bar-legend"></div>
-        </div>
-        <div class="chart-box" id="version-bar-chart"></div>
-      </section>
-
-      <!-- 5.3 Ranking Table for One Version -->
-      <section class="section" aria-labelledby="rank-heading">
-        <div class="section-head">
-          <div>
-            <h2 class="section-title" id="rank-heading"></h2>
-            <div class="section-caption" id="rank-caption"></div>
-          </div>
-          <div class="version-tabs" id="version-tabs" role="tablist" aria-label="Chọn phiên bản dữ liệu"></div>
-        </div>
-        <div class="table-wrap">
-          <table class="clean-table" aria-label="Bảng xếp hạng phương pháp">
-            <thead>
-              <tr>
-                <th class="col-rank">Hạng</th>
-                <th class="col-method">Phương pháp</th>
-                <th class="col-m6 num">AP tháng 6</th>
-                <th class="col-m7 num">AP tháng 7</th>
-              </tr>
-            </thead>
-            <tbody id="rank-tbody"></tbody>
-          </table>
-        </div>
-        <div class="table-actions">
-          <button type="button" class="toggle-btn" id="toggle-all-btn"></button>
-        </div>
-      </section>
-
-      <!-- 5.4 Optional Extensions (Collapsed by default) -->
-      <details class="extensions" id="extensions-details">
-        <summary>
-          <div class="ext-summary-left">
-            <span class="ext-icon" aria-hidden="true">
+    <!-- Main Content Area -->
+    <main class="main-content">
+      <div class="page-inner">
+        <!-- ================================================================ -->
+        <!-- TAB 1: GIỚI THIỆU DỮ LIỆU (DATASET OVERVIEW & V1-V6)             -->
+        <!-- ================================================================ -->
+        <div class="tab-panel active" id="panel-dataset" role="tabpanel">
+          <h1 class="page-title">Tổng quan bộ dữ liệu BAF Base</h1>
+          <div class="summary-card">
+            <span class="summary-icon" aria-hidden="true">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/>
+                <ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14a9 3 0 0 0 18 0V5"/><path d="M3 12a9 3 0 0 0 18 0"/>
               </svg>
             </span>
-            <div>
-              <div class="section-title">Khám phá sâu hơn · Phân tích mở rộng</div>
-              <div class="section-caption" id="ext-summary-caption">Bản đồ nhiệt 22 phương pháp × 6 phiên bản, kiểm chứng mức thiệt chọn tháng 6 và quy mô dữ liệu tăng cường.</div>
-            </div>
-          </div>
-          <span class="ext-chevron" id="ext-chevron">Mở xem ▾</span>
-        </summary>
-        <div class="ext-body">
-          <!-- 5.4.1 Heatmap -->
-          <div class="ext-block">
-            <div>
-              <h3 class="section-title" id="heatmap-heading"></h3>
-              <div class="section-caption">Điểm AP tháng 7 trung bình qua 3 seed của toàn bộ 22 phương pháp · Màu càng đậm điểm càng cao · Rê chuột vào từng ô để xem chi tiết.</div>
-            </div>
-            <div class="heatmap-box" id="heatmap-chart"></div>
+            <p class="summary-text" id="dataset-summary"></p>
           </div>
 
-          <hr class="ext-divider" />
+          <!-- 3 Clean Dataset Stat Cards -->
+          <div class="kpi-grid-3" id="dataset-kpi-grid"></div>
 
-          <!-- 5.4.2 Regret Analysis -->
-          <div class="ext-block">
+          <!-- Temporal Split Diagram -->
+          <section class="section" id="split-section">
             <div>
-              <h3 class="section-title" id="regret-heading"></h3>
-              <div class="section-caption">So sánh điểm tháng 7 của cấu hình đã chọn theo tháng 6 với cấu hình đạt điểm tháng 7 cao nhất trong 22 phương pháp.</div>
+              <h2 class="section-title">Chia dữ liệu theo dòng thời gian để đánh giá đúng thực tế ngân hàng</h2>
+              <div class="section-caption">Mô hình học từ quá khứ (tháng 0–5), chọn cấu hình &amp; khóa ngưỡng ở tháng 6, rồi kiểm chứng độc lập trên tháng 7.</div>
             </div>
-            <div class="posthoc-note">
-              <strong>Lưu ý phương pháp luận:</strong> Đây chỉ là bước kiểm chứng hậu kiểm sau cùng để xem việc chọn bằng tháng 6 có ổn định không — tuyệt đối không dùng AP tháng 7 để chọn mô hình.
+            <div class="split-bar" id="split-bar"></div>
+            <div class="split-cards" id="split-cards"></div>
+          </section>
+
+          <!-- EDA Chart 1: Monthly Fraud Rate -->
+          <section class="section" id="eda-monthly-section" style="display: none;">
+            <div class="section-head">
+              <div>
+                <h2 class="section-title" id="monthly-heading"></h2>
+                <div class="section-caption">Tỷ lệ hồ sơ gian lận qua từng tháng · Rê chuột vào cột để xem số liệu chi tiết.</div>
+              </div>
+              <div class="bar-legend">
+                <span class="bar-legend-item"><span class="legend-dot" style="background:var(--bar-muted)"></span>Huấn luyện (T0–T5)</span>
+                <span class="bar-legend-item"><span class="legend-dot" style="background:var(--accent)"></span>Xác thực &amp; Đánh giá (T6–T7)</span>
+              </div>
+            </div>
+            <div class="chart-box" id="fraud-month-chart"></div>
+          </section>
+
+          <!-- EDA Chart 2: Missing Features -->
+          <section class="section" id="eda-missing-section" style="display: none;">
+            <div>
+              <h2 class="section-title" id="missing-heading"></h2>
+              <div class="section-caption" id="missing-caption"></div>
+            </div>
+            <div class="missing-box" id="missing-feature-chart"></div>
+          </section>
+
+          <!-- 6 Data Versions Table (3 clean columns) -->
+          <section class="section">
+            <div>
+              <h2 class="section-title">Nhóm thiết kế 6 phiên bản dữ liệu (V1–V6) để tách riêng ảnh hưởng của ô trống và tăng cường mẫu</h2>
+              <div class="section-caption">Tăng cường dữ liệu (ROS, SMOTENC) chỉ áp dụng trên tập huấn luyện tháng 0–5; tháng 6 và tháng 7 giữ nguyên 100% hồ sơ thật.</div>
             </div>
             <div class="table-wrap">
-              <table class="clean-table" aria-label="Mức thiệt do chọn bằng tháng 6">
+              <table class="clean-table" aria-label="Thiết kế 6 phiên bản dữ liệu V1-V6">
                 <thead>
                   <tr>
-                    <th style="width: 90px;">Phiên bản</th>
-                    <th>Chọn theo tháng 6</th>
-                    <th>Cao nhất tháng 7 (hậu kiểm)</th>
-                    <th class="num" style="width: 140px;">Chênh với tối ưu</th>
+                    <th style="width: 92px;">Phiên bản</th>
+                    <th style="width: 30%;">Kịch bản xử lý</th>
+                    <th>Vai trò đối chứng trong thực nghiệm</th>
                   </tr>
                 </thead>
-                <tbody id="regret-tbody"></tbody>
+                <tbody id="versions-overview-tbody"></tbody>
               </table>
             </div>
-          </div>
+          </section>
 
-          <!-- 5.4.3 Sampling Targets -->
-          <div class="ext-block" id="sampling-block" style="display: none;">
-            <hr class="ext-divider" style="margin-bottom: 24px;" />
-            <div>
-              <h3 class="section-title" id="sampling-heading"></h3>
-              <div class="section-caption">Số hồ sơ gian lận gốc và hồ sơ gian lận được thêm vào tập huấn luyện (tháng 0–5) ở từng phiên bản.</div>
-            </div>
-            <div class="sampling-box" id="sampling-chart"></div>
+          <div class="tab-footer-nav">
+            <button type="button" class="nav-btn-ghost" data-jump="results">Đi thẳng tới Kết quả &amp; Xếp hạng →</button>
+            <button type="button" class="nav-btn-primary" data-jump="methods">Tiếp theo: Xem 22 phương pháp đã dùng →</button>
           </div>
         </div>
-      </details>
 
-      <div class="tab-footer-nav">
-        <button type="button" class="nav-btn-ghost" data-jump="methods">← Xem lại chi tiết 22 phương pháp</button>
-        <button type="button" class="nav-btn-ghost" data-jump="dataset">Về trang Giới thiệu dữ liệu</button>
+        <!-- ================================================================ -->
+        <!-- TAB 2: PHƯƠNG PHÁP ĐÃ DÙNG (5 SUITES & 22 METHODS CATALOG)       -->
+        <!-- ================================================================ -->
+        <div class="tab-panel" id="panel-methods" role="tabpanel">
+          <h1 class="page-title">22 phương pháp xử lý mất cân bằng</h1>
+          <div class="summary-card">
+            <span class="summary-icon" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/>
+              </svg>
+            </span>
+            <p class="summary-text" id="methods-summary"></p>
+          </div>
+
+          <!-- 3 Conceptual Pillars -->
+          <div class="pillars-grid">
+            <div class="pillar-card">
+              <span class="pillar-icon" aria-hidden="true">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22v-7"/><path d="M9 15l3-3 3 3"/><path d="M5 10l7-7 7 7"/></svg>
+              </span>
+              <div class="pillar-title">1. Mô hình cây quyết định (GBDT)</div>
+              <p class="pillar-desc">LightGBM và XGBoost chia nhánh trực tiếp trên dữ liệu bảng, chịu giá trị thiếu tự nhiên tốt và tích hợp nhanh trọng số lớp hoặc hàm mất mát tùy biến.</p>
+            </div>
+            <div class="pillar-card">
+              <span class="pillar-icon" aria-hidden="true">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8 12h8"/><path d="M12 8v8"/></svg>
+              </span>
+              <div class="pillar-title">2. Hàm mất mát chuyên biệt (MLP)</div>
+              <p class="pillar-desc">Giữ nguyên mạng nơ-ron MLP nhưng sửa cách tính lỗi (Focal, Class-Balanced, DRW, LDAM-DRW) để tăng hình phạt khi bỏ sót ca gian lận hiếm.</p>
+            </div>
+            <div class="pillar-card">
+              <span class="pillar-icon" aria-hidden="true">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18"/><path d="M5 8l7-5 7 5"/><path d="M5 16l7 5 7-5"/></svg>
+              </span>
+              <div class="pillar-title">3. Tự học trọng số mẫu (Meta &amp; LSR)</div>
+              <p class="pillar-desc">Không đặt trọng số cứng theo lớp mà tự ước lượng độ quan trọng từng hồ sơ qua meta-learning (LRE, MWN) hoặc mô hình sinh VAE + Diffusion (LSR).</p>
+            </div>
+          </div>
+
+          <!-- Suite Performance Overview Chart -->
+          <section class="section">
+            <div>
+              <h2 class="section-title" id="suite-compare-heading"></h2>
+              <div class="section-caption">Điểm AP tháng 7 cao nhất đạt được trong mỗi họ phương pháp · Rê chuột để xem cấu hình đạt đỉnh.</div>
+            </div>
+            <div class="suite-chart-box" id="suite-compare-chart"></div>
+          </section>
+
+          <!-- Detailed 5-Suite & 22-Method Explorer -->
+          <section class="section-bare">
+            <div class="section-head">
+              <div>
+                <h2 class="section-title">Chi tiết 5 họ phương pháp và 22 cấu hình đã thực nghiệm</h2>
+                <div class="section-caption">Chọn từng họ để lọc nhanh · Các thẻ tô màu nhấn là cấu hình từng đứng đầu tháng 6 ở ít nhất một phiên bản.</div>
+              </div>
+              <div class="suite-filters" id="suite-filters" role="tablist" aria-label="Lọc theo họ phương pháp"></div>
+            </div>
+            <div class="suites-list" id="suites-list"></div>
+          </section>
+
+          <div class="tab-footer-nav">
+            <button type="button" class="nav-btn-ghost" data-jump="dataset">← Quay lại Giới thiệu dữ liệu</button>
+            <button type="button" class="nav-btn-primary" data-jump="results">Tiếp theo: Xem Kết quả &amp; Bảng xếp hạng →</button>
+          </div>
+        </div>
+
+        <!-- ================================================================ -->
+        <!-- TAB 3: KẾT QUẢ & XẾP HẠNG (CORE BI SECTIONS 5.1 - 5.4)           -->
+        <!-- ================================================================ -->
+        <div class="tab-panel" id="panel-results" role="tabpanel">
+          <h1 class="page-title">Phương pháp nào tốt nhất cho phiên bản nào?</h1>
+          <div class="summary-card">
+            <span class="summary-icon" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M9 18h6"/><path d="M10 22h4"/><path d="M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2z"/>
+              </svg>
+            </span>
+            <p class="summary-text" id="page-summary"></p>
+          </div>
+
+          <!-- 5.1 Six Leader Cards -->
+          <section class="section-bare" aria-labelledby="cards-heading">
+            <div>
+              <h2 class="section-title" id="cards-heading"></h2>
+              <div class="section-caption">Rê chuột lên thẻ để xem chỉ số phụ · Bấm vào thẻ để mở chi tiết và chọn phiên bản ở bảng xếp hạng.</div>
+            </div>
+            <div class="cards-grid" id="cards-grid"></div>
+            <div class="detail-panel" id="detail-panel" aria-live="polite"></div>
+          </section>
+
+          <!-- 5.2 Version Comparison Bar Chart -->
+          <section class="section" aria-labelledby="bar-heading">
+            <div class="section-head">
+              <div>
+                <h2 class="section-title" id="bar-heading"></h2>
+                <div class="section-caption">AP tháng 7 của phương pháp đứng đầu tháng 6 · Rê chuột để xem AP tháng 6 và độ lệch chuẩn.</div>
+              </div>
+              <div class="bar-legend" id="bar-legend"></div>
+            </div>
+            <div class="chart-box" id="version-bar-chart"></div>
+          </section>
+
+          <!-- 5.3 Ranking Table for One Version -->
+          <section class="section" aria-labelledby="rank-heading">
+            <div class="section-head">
+              <div>
+                <h2 class="section-title" id="rank-heading"></h2>
+                <div class="section-caption" id="rank-caption"></div>
+              </div>
+              <div class="version-tabs" id="version-tabs" role="tablist" aria-label="Chọn phiên bản dữ liệu"></div>
+            </div>
+            <div class="table-wrap">
+              <table class="clean-table" aria-label="Bảng xếp hạng phương pháp">
+                <thead>
+                  <tr>
+                    <th class="col-rank">Hạng</th>
+                    <th class="col-method">Phương pháp</th>
+                    <th class="col-m6 num">AP tháng 6</th>
+                    <th class="col-m7 num">AP tháng 7</th>
+                  </tr>
+                </thead>
+                <tbody id="rank-tbody"></tbody>
+              </table>
+            </div>
+            <div class="table-actions">
+              <button type="button" class="toggle-btn" id="toggle-all-btn"></button>
+            </div>
+          </section>
+
+          <!-- 5.4 Optional Extensions (Collapsed by default) -->
+          <details class="extensions" id="extensions-details">
+            <summary>
+              <div class="ext-summary-left">
+                <span class="ext-icon" aria-hidden="true">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/>
+                  </svg>
+                </span>
+                <div>
+                  <div class="section-title">Khám phá sâu hơn · Phân tích mở rộng</div>
+                  <div class="section-caption" id="ext-summary-caption">Bản đồ nhiệt 22 phương pháp × 6 phiên bản, kiểm chứng mức thiệt chọn tháng 6 và quy mô dữ liệu tăng cường.</div>
+                </div>
+              </div>
+              <span class="ext-chevron" id="ext-chevron">Mở xem ▾</span>
+            </summary>
+            <div class="ext-body">
+              <!-- 5.4.1 Heatmap -->
+              <div class="ext-block">
+                <div>
+                  <h3 class="section-title" id="heatmap-heading"></h3>
+                  <div class="section-caption">Điểm AP tháng 7 trung bình qua 3 seed của toàn bộ 22 phương pháp · Màu càng đậm điểm càng cao · Rê chuột vào từng ô để xem chi tiết.</div>
+                </div>
+                <div class="heatmap-box" id="heatmap-chart"></div>
+              </div>
+
+              <hr class="ext-divider" />
+
+              <!-- 5.4.2 Regret Analysis -->
+              <div class="ext-block">
+                <div>
+                  <h3 class="section-title" id="regret-heading"></h3>
+                  <div class="section-caption">So sánh điểm tháng 7 của cấu hình đã chọn theo tháng 6 với cấu hình đạt điểm tháng 7 cao nhất trong 22 phương pháp.</div>
+                </div>
+                <div class="posthoc-note">
+                  <strong>Lưu ý phương pháp luận:</strong> Đây chỉ là bước kiểm chứng hậu kiểm sau cùng để xem việc chọn bằng tháng 6 có ổn định không — tuyệt đối không dùng AP tháng 7 để chọn mô hình.
+                </div>
+                <div class="table-wrap">
+                  <table class="clean-table" aria-label="Mức thiệt do chọn bằng tháng 6">
+                    <thead>
+                      <tr>
+                        <th style="width: 90px;">Phiên bản</th>
+                        <th>Chọn theo tháng 6</th>
+                        <th>Cao nhất tháng 7 (hậu kiểm)</th>
+                        <th class="num" style="width: 140px;">Chênh với tối ưu</th>
+                      </tr>
+                    </thead>
+                    <tbody id="regret-tbody"></tbody>
+                  </table>
+                </div>
+              </div>
+
+              <!-- 5.4.3 Sampling Targets -->
+              <div class="ext-block" id="sampling-block" style="display: none;">
+                <hr class="ext-divider" style="margin-bottom: 24px;" />
+                <div>
+                  <h3 class="section-title" id="sampling-heading"></h3>
+                  <div class="section-caption">Số hồ sơ gian lận gốc và hồ sơ gian lận được thêm vào tập huấn luyện (tháng 0–5) ở từng phiên bản.</div>
+                </div>
+                <div class="sampling-box" id="sampling-chart"></div>
+              </div>
+            </div>
+          </details>
+
+          <div class="tab-footer-nav">
+            <button type="button" class="nav-btn-ghost" data-jump="methods">← Xem lại chi tiết 22 phương pháp</button>
+            <button type="button" class="nav-btn-ghost" data-jump="dataset">Về trang Giới thiệu dữ liệu</button>
+          </div>
+        </div>
       </div>
-    </div>
-  </main>
-
-  <footer class="page-footer">
-    Dữ liệu Bank Account Fraud (BAF Base, 1.000.000 hồ sơ) · Trung bình 3 seed (42, 317, 2026) · Ngưỡng cảnh báo khóa ở tháng 6 (mục tiêu FPR ≤ 5%).
-  </footer>
+    </main>
+  </div>
 
   <div class="hover-tip" id="hover-tip" role="tooltip"></div>
 
@@ -2879,9 +2860,12 @@ HTML_TEMPLATE = """<!DOCTYPE html>
     (function () {
       const DATA = JSON.parse(document.getElementById("bi-data").textContent);
       const FONT_STACK = "'Be Vietnam Pro', 'Segoe UI', system-ui, sans-serif";
-      const ACCENT = "#0E6B6E";
-      const ACCENT_HOVER = "#0A5255";
-      const BAR_MUTED = "#A6B4BC";
+      const ACCENT = "#3B4CCA";
+      const ACCENT_HOVER = "#2E3CA8";
+      const BAR_MUTED = "#B8C0D0";
+      const SPLIT_LINE = "#ECEFF6";
+      const AXIS_LINE = "#CFD5E6";
+      const TOOLTIP_BG = "#111827";
       const DROP_THRESHOLD = 0.015;
 
       function fmtAP(val) {
@@ -2922,7 +2906,6 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       // Lazy ECharts instances
       let fraudMonthChart = null;
       let missingFeatureChart = null;
-      let datasetSamplingChart = null;
       let suiteCompareChart = null;
       let barChart = null;
       let heatmapChart = null;
@@ -3012,46 +2995,42 @@ HTML_TEMPLATE = """<!DOCTYPE html>
         document.getElementById("dataset-summary").textContent = DATA.insights.dataset_summary;
         const eda = DATA.eda;
 
-        // 4 Stat Cards
+        // 3 Clean Stat Cards (reduced clutter)
         const kpiGrid = document.getElementById("dataset-kpi-grid");
         const kpis = [];
         if (eda.has_monthly) {
-          const ratioOneTo = eda.total_fraud > 0 ? Math.round((eda.total_rows - eda.total_fraud) / eda.total_fraud) : 0;
           kpis.push({
             label: "Tổng số hồ sơ",
             val: fmtInt(eda.total_rows),
-            sub: `${eda.monthly.length} tháng (tháng 0 đến tháng 7)`,
+            sub: `${eda.monthly.length} tháng (T0–T${eda.monthly.length - 1})`,
+            title: "",
           });
           kpis.push({
             label: "Tỷ lệ gian lận",
             val: fmtPct(eda.fraud_rate, 1),
-            sub: `${fmtInt(eda.total_fraud)} ca · tỷ lệ ~1:${ratioOneTo}`,
+            sub: "Mất cân bằng rất nặng",
+            title: `${fmtInt(eda.total_fraud)} hồ sơ gian lận trong ${fmtInt(eda.total_rows)} hồ sơ`,
           });
         } else {
-          kpis.push({ label: "Phiên bản dữ liệu", val: `${DATA.versions.length}`, sub: "Tổ hợp xử lý thiếu & tăng cường" });
-          kpis.push({ label: "Phương pháp thử", val: `${DATA.methods_catalog.total_methods}`, sub: `${DATA.methods_catalog.total_suites} họ phương pháp` });
+          kpis.push({ label: "Phiên bản dữ liệu", val: `${DATA.versions.length} bản`, sub: "Tổ hợp tiền xử lý V1–V6", title: "" });
+          kpis.push({ label: "Phương pháp thử", val: `${DATA.methods_catalog.total_methods}`, sub: `${DATA.methods_catalog.total_suites} họ phương pháp`, title: "" });
         }
 
         if (eda.has_missing) {
           kpis.push({
-            label: "Đặc trưng đầu vào",
-            val: `${eda.total_features} biến`,
-            sub: `${eda.missing_feature_count} biến thiếu · ${eda.zero_missing_features} biến đủ 100%`,
+            label: "Biến có ô trống",
+            val: `${eda.missing_feature_count} / ${eda.total_features}`,
+            sub: `${eda.zero_missing_features} biến đầy đủ`,
+            title: "",
           });
         } else {
-          kpis.push({ label: "Số seed đánh giá", val: "3 seed", sub: "Seed 42, 317 và 2026" });
+          kpis.push({ label: "Số seed đánh giá", val: "3 seed", sub: "Seed 42, 317 và 2026", title: "" });
         }
-
-        kpis.push({
-          label: "Phiên bản thử nghiệm",
-          val: `${DATA.versions.length} bản`,
-          sub: `${DATA.versions[0]}–${DATA.versions[DATA.versions.length - 1]} · ${DATA.methods_catalog.total_methods} cấu hình/bản`,
-        });
 
         kpiGrid.innerHTML = kpis
           .map(
             (k) => `
-          <div class="stat-card">
+          <div class="stat-card"${k.title ? ` title="${escapeHtml(k.title)}"` : ""}>
             <span class="stat-label">${escapeHtml(k.label)}</span>
             <span class="stat-value">${escapeHtml(k.val)}</span>
             <span class="stat-sub">${escapeHtml(k.sub)}</span>
@@ -3059,7 +3038,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
           )
           .join("");
 
-        // Temporal Split Visualization
+        // Temporal Split Visualization (rounded shares upfront, exact counts in hover title)
         const splitBar = document.getElementById("split-bar");
         const splitCards = document.getElementById("split-cards");
         if (eda.has_monthly && eda.total_rows > 0) {
@@ -3071,44 +3050,42 @@ HTML_TEMPLATE = """<!DOCTYPE html>
           const valFraud = eda.monthly.find((m) => m.month === 6);
           const testFraud = eda.monthly.find((m) => m.month === 7);
 
+          const trainTitle = metaRows > 0
+            ? `${fmtInt(eda.train_rows)} hồ sơ (học chính ${fmtInt(coreTrain)}, meta ${fmtInt(metaRows)})`
+            : `${fmtInt(eda.train_rows)} hồ sơ`;
+          const valTitle = `${fmtInt(eda.val_rows)} hồ sơ` + (valFraud ? ` (${fmtInt(valFraud.fraud)} ca gian lận · ${fmtPct(valFraud.fraud_share, 2)})` : "");
+          const testTitle = `${fmtInt(eda.test_rows)} hồ sơ` + (testFraud ? ` (${fmtInt(testFraud.fraud)} ca gian lận · ${fmtPct(testFraud.fraud_share, 2)})` : "");
+
           splitBar.innerHTML = `
-            <div class="split-seg-train" style="width:${pTrain.toFixed(2)}%" title="Huấn luyện: ${fmtPct(eda.train_rows / eda.total_rows, 1)}"></div>
-            <div class="split-seg-val" style="width:${pVal.toFixed(2)}%" title="Xác thực: ${fmtPct(eda.val_rows / eda.total_rows, 1)}"></div>
-            <div class="split-seg-test" style="width:${pTest.toFixed(2)}%" title="Đánh giá: ${fmtPct(eda.test_rows / eda.total_rows, 1)}"></div>
+            <div class="split-seg-train" style="width:${pTrain.toFixed(2)}%" title="Huấn luyện: ${escapeHtml(trainTitle)}"></div>
+            <div class="split-seg-val" style="width:${pVal.toFixed(2)}%" title="Xác thực: ${escapeHtml(valTitle)}"></div>
+            <div class="split-seg-test" style="width:${pTest.toFixed(2)}%" title="Đánh giá: ${escapeHtml(testTitle)}"></div>
           `;
           splitCards.innerHTML = `
-            <div class="split-card">
-              <div class="split-card-head"><span class="split-dot" style="background:#B8C4CA"></span>Tháng 0–5 · Huấn luyện</div>
-              <div class="split-card-num">${fmtInt(eda.train_rows)} hồ sơ (${fmtPct(eda.train_rows / eda.total_rows, 1)})</div>
-              <div class="split-card-desc">${metaRows > 0 ? `Tập học chính ${fmtInt(coreTrain)} hồ sơ; tách riêng ${fmtInt(metaRows)} hồ sơ tháng 5 làm tập tham chiếu meta.` : "Dùng để huấn luyện mô hình và thực hiện tăng cường dữ liệu."}</div>
+            <div class="split-card" title="${escapeHtml(trainTitle)}">
+              <div class="split-card-head"><span class="split-dot" style="background:#C9D0DF"></span>Tháng 0–5 · Huấn luyện</div>
+              <div class="split-card-num">~${Math.round(pTrain)}% dữ liệu</div>
+              <div class="split-card-desc">Huấn luyện mô hình, tính tham số tiền xử lý và tăng cường mẫu (chỉ trên tập học).</div>
             </div>
-            <div class="split-card">
-              <div class="split-card-head"><span class="split-dot" style="background:#4C9597"></span>Tháng 6 · Xác thực (chọn)</div>
-              <div class="split-card-num">${fmtInt(eda.val_rows)} hồ sơ (${fmtPct(eda.val_rows / eda.total_rows, 1)})</div>
-              <div class="split-card-desc">${valFraud ? `Tỷ lệ gian lận ${fmtPct(valFraud.fraud_share, 1)} (${fmtInt(valFraud.fraud)} ca). ` : ""}Dùng để xếp hạng AP và khóa ngưỡng cảnh báo (FPR ≤ 5%).</div>
+            <div class="split-card" title="${escapeHtml(valTitle)}">
+              <div class="split-card-head"><span class="split-dot" style="background:#7C8BE0"></span>Tháng 6 · Xác thực (chọn)</div>
+              <div class="split-card-num">~${Math.round(pVal)}% dữ liệu</div>
+              <div class="split-card-desc">Xếp hạng theo AP và khóa ngưỡng cảnh báo (mục tiêu FPR ≤ 5%).</div>
             </div>
-            <div class="split-card">
+            <div class="split-card" title="${escapeHtml(testTitle)}">
               <div class="split-card-head"><span class="split-dot" style="background:${ACCENT}"></span>Tháng 7 · Đánh giá cuối</div>
-              <div class="split-card-num">${fmtInt(eda.test_rows)} hồ sơ (${fmtPct(eda.test_rows / eda.total_rows, 1)})</div>
-              <div class="split-card-desc">${testFraud ? `Tỷ lệ gian lận ${fmtPct(testFraud.fraud_share, 1)} (${fmtInt(testFraud.fraud)} ca). ` : ""}Chỉ dùng báo cáo kết quả của phương pháp đã chọn ở tháng 6.</div>
+              <div class="split-card-num">~${Math.round(pTest)}% dữ liệu</div>
+              <div class="split-card-desc">Kiểm chứng độc lập và báo cáo kết quả của cấu hình đã chọn ở tháng 6.</div>
             </div>
           `;
         } else {
           document.getElementById("split-section").style.display = "none";
         }
 
-        // 6 Data Versions Table
+        // 6 Data Versions Table (3 clean columns without numeric sampling column)
         const vTbody = document.getElementById("versions-overview-tbody");
-        const samplingByV = {};
-        (DATA.sampling || []).forEach((s) => { samplingByV[s.version] = s; });
-
         vTbody.innerHTML = DATA.leaders
-          .map((rec) => {
-            const s = samplingByV[rec.version];
-            const fraudCell = s
-              ? `<strong>${fmtInt(s.fraud_after)}</strong><div class="method-cell-suite">${s.fraud_added > 0 ? `+${fmtInt(s.fraud_added)} thêm mới` : "Giữ nguyên gốc"}</div>`
-              : "—";
-            return `
+          .map((rec) => `
               <tr>
                 <td><span class="version-pill">${escapeHtml(rec.version)}</span></td>
                 <td>
@@ -3116,18 +3093,16 @@ HTML_TEMPLATE = """<!DOCTYPE html>
                   <div class="method-cell-suite">${escapeHtml(rec.sampling_vi || "")}</div>
                 </td>
                 <td><span style="font-size: var(--fs-sm); color: var(--text-secondary);">${escapeHtml(rec.purpose || rec.scenario)}</span></td>
-                <td class="num">${fraudCell}</td>
               </tr>
-            `;
-          })
+            `
+          )
           .join("");
 
         document.getElementById("monthly-heading").textContent = DATA.insights.monthly_title;
         document.getElementById("missing-heading").textContent = DATA.insights.missing_title;
-        document.getElementById("dataset-sampling-heading").textContent = DATA.insights.sampling_title;
         if (eda.has_missing) {
           document.getElementById("missing-caption").textContent =
-            `Hiển thị ${eda.missing_feature_count} biến có dữ liệu thiếu (trên tổng số ${eda.total_features} biến; ${eda.zero_missing_features} biến còn lại thiếu 0%).`;
+            `Chỉ ${eda.missing_feature_count} biến này có giá trị trống; ${eda.zero_missing_features} biến còn lại đầy đủ 100%.`;
         }
       }
 
@@ -3146,11 +3121,11 @@ HTML_TEMPLATE = """<!DOCTYPE html>
             fraudMonthChart.setOption({
               animationDuration: 350,
               textStyle: { fontFamily: FONT_STACK },
-              grid: { left: 48, right: 18, top: 30, bottom: 32 },
+              grid: { left: 16, right: 16, top: 30, bottom: 32 },
               tooltip: {
                 trigger: "axis",
                 axisPointer: { type: "none" },
-                backgroundColor: "#182026",
+                backgroundColor: TOOLTIP_BG,
                 borderWidth: 0,
                 padding: [10, 14],
                 textStyle: { color: "#F8FAFC", fontSize: 12.5, fontFamily: FONT_STACK },
@@ -3168,9 +3143,9 @@ HTML_TEMPLATE = """<!DOCTYPE html>
               xAxis: {
                 type: "category",
                 data: eda.monthly.map((m) => `T${m.month}`),
-                axisLine: { lineStyle: { color: "#D0D6D1" } },
+                axisLine: { lineStyle: { color: AXIS_LINE } },
                 axisTick: { show: false },
-                axisLabel: { color: "#182026", fontWeight: 600, fontSize: 12.5, rotate: 0 },
+                axisLabel: { color: "#111827", fontWeight: 600, fontSize: 12.5, rotate: 0 },
               },
               yAxis: {
                 type: "value",
@@ -3178,8 +3153,8 @@ HTML_TEMPLATE = """<!DOCTYPE html>
                 max: yMax,
                 axisLine: { show: false },
                 axisTick: { show: false },
-                splitLine: { lineStyle: { color: "#EEF0EC" } },
-                axisLabel: { color: "#6C7882", fontSize: 12, formatter: (v) => v.toFixed(1).replace(".", ",") + "%" },
+                splitLine: { lineStyle: { color: SPLIT_LINE } },
+                axisLabel: { show: false },
               },
               series: [
                 {
@@ -3196,7 +3171,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
                     show: true,
                     position: "top",
                     distance: 6,
-                    color: "#182026",
+                    color: "#111827",
                     fontSize: 12,
                     fontWeight: 600,
                     formatter: (p) => Number(p.value).toFixed(1).replace(".", ",") + "%",
@@ -3208,7 +3183,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
           }
         }
 
-        // Chart 2: Missing features horizontal bar
+        // Chart 2: Missing features horizontal bar (hide X-axis ticks since bars already label %)
         const missingSection = document.getElementById("eda-missing-section");
         if (eda.has_missing) {
           missingSection.style.display = "flex";
@@ -3220,11 +3195,11 @@ HTML_TEMPLATE = """<!DOCTYPE html>
             missingFeatureChart.setOption({
               animationDuration: 350,
               textStyle: { fontFamily: FONT_STACK },
-              grid: { left: isNarrow ? 148 : 245, right: isNarrow ? 50 : 56, top: 10, bottom: 26 },
+              grid: { left: isNarrow ? 148 : 245, right: isNarrow ? 50 : 58, top: 10, bottom: 14 },
               tooltip: {
                 trigger: "axis",
                 axisPointer: { type: "none" },
-                backgroundColor: "#182026",
+                backgroundColor: TOOLTIP_BG,
                 borderWidth: 0,
                 padding: [10, 14],
                 textStyle: { color: "#F8FAFC", fontSize: 12.5, fontFamily: FONT_STACK },
@@ -3242,19 +3217,18 @@ HTML_TEMPLATE = """<!DOCTYPE html>
               xAxis: {
                 type: "value",
                 min: 0,
-                max: 100,
-                interval: isNarrow ? 50 : 20,
+                max: 90,
                 axisLine: { show: false },
                 axisTick: { show: false },
-                splitLine: { lineStyle: { color: "#EEF0EC" } },
-                axisLabel: { color: "#6C7882", fontSize: 12, formatter: (v) => v + "%" },
+                splitLine: { lineStyle: { color: SPLIT_LINE } },
+                axisLabel: { show: false },
               },
               yAxis: {
                 type: "category",
                 data: ordered.map((f) => f.label),
-                axisLine: { lineStyle: { color: "#D0D6D1" } },
+                axisLine: { lineStyle: { color: AXIS_LINE } },
                 axisTick: { show: false },
-                axisLabel: { color: "#182026", fontSize: isNarrow ? 11.5 : 12.5, margin: 10 },
+                axisLabel: { color: "#111827", fontSize: isNarrow ? 11.5 : 12.5, margin: 10 },
               },
               series: [
                 {
@@ -3271,7 +3245,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
                     show: true,
                     position: "right",
                     distance: 8,
-                    color: "#182026",
+                    color: "#111827",
                     fontSize: isNarrow ? 11.5 : 12.5,
                     fontWeight: 600,
                     formatter: (p) => {
@@ -3283,18 +3257,6 @@ HTML_TEMPLATE = """<!DOCTYPE html>
               ],
             });
             missingFeatureChart.resize();
-          }
-        }
-
-        // Chart 3: Sampling Targets stacked bar inside Tab 1
-        const sampWrap = document.getElementById("dataset-sampling-wrap");
-        if (DATA.sampling && DATA.sampling.length > 0) {
-          sampWrap.style.display = "block";
-          const container = document.getElementById("dataset-sampling-chart");
-          if (typeof echarts !== "undefined") {
-            if (!datasetSamplingChart) datasetSamplingChart = echarts.init(container);
-            configureSamplingChartOption(datasetSamplingChart);
-            datasetSamplingChart.resize();
           }
         }
       }
@@ -3309,7 +3271,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
           legend: {
             top: 4,
             left: 68,
-            textStyle: { color: "#495660", fontSize: 12.5 },
+            textStyle: { color: "#4B5563", fontSize: 12.5 },
             itemWidth: 12,
             itemHeight: 12,
             itemGap: 18,
@@ -3317,7 +3279,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
           tooltip: {
             trigger: "axis",
             axisPointer: { type: "none" },
-            backgroundColor: "#182026",
+            backgroundColor: TOOLTIP_BG,
             borderWidth: 0,
             padding: [10, 14],
             textStyle: { color: "#F8FAFC", fontSize: 12.5, fontFamily: FONT_STACK },
@@ -3337,9 +3299,9 @@ HTML_TEMPLATE = """<!DOCTYPE html>
           xAxis: {
             type: "category",
             data: DATA.sampling.map((s) => s.version),
-            axisLine: { lineStyle: { color: "#D0D6D1" } },
+            axisLine: { lineStyle: { color: AXIS_LINE } },
             axisTick: { show: false },
-            axisLabel: { color: "#182026", fontWeight: 600, fontSize: 13, rotate: 0 },
+            axisLabel: { color: "#111827", fontWeight: 600, fontSize: 13, rotate: 0 },
           },
           yAxis: {
             type: "value",
@@ -3347,8 +3309,8 @@ HTML_TEMPLATE = """<!DOCTYPE html>
             max: yMaxSampling,
             axisLine: { show: false },
             axisTick: { show: false },
-            splitLine: { lineStyle: { color: "#EEF0EC" } },
-            axisLabel: { color: "#6C7882", fontSize: 12, formatter: (v) => fmtInt(v) },
+            splitLine: { lineStyle: { color: SPLIT_LINE } },
+            axisLabel: { color: "#6B7280", fontSize: 12, formatter: (v) => fmtInt(v) },
           },
           series: [
             {
@@ -3370,7 +3332,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
                 show: true,
                 position: "top",
                 distance: 6,
-                color: "#182026",
+                color: "#111827",
                 fontSize: 12.5,
                 fontWeight: 600,
                 formatter: (p) => fmtInt(DATA.sampling[p.dataIndex].fraud_after),
@@ -3433,10 +3395,6 @@ HTML_TEMPLATE = """<!DOCTYPE html>
                       ${badgeHtml}
                     </div>
                     <p class="method-card-desc">${escapeHtml(m.desc)}</p>
-                    <div class="method-card-foot">
-                      <span>AP T7 cao nhất: <strong>${fmtAP(m.best_ap_m7)}</strong> (${escapeHtml(m.best_version)})</span>
-                      <span>TB 6 phiên bản: ${fmtAP(m.mean_ap_m7)}</span>
-                    </div>
                   </div>
                 `;
               })
@@ -3451,10 +3409,6 @@ HTML_TEMPLATE = """<!DOCTYPE html>
                       <span class="suite-tag">${escapeHtml(s.backbone)}</span>
                     </div>
                     <div class="suite-source">Nguồn tham chiếu: ${escapeHtml(s.source)}</div>
-                  </div>
-                  <div class="suite-stat-box">
-                    <div class="suite-stat-num">Đỉnh AP T7: ${fmtAP(s.best_ap_m7)}</div>
-                    <div class="section-caption">${escapeHtml(s.best_method_display)} · ${escapeHtml(s.best_version)}</div>
                   </div>
                 </div>
                 <p class="suite-summary-text">${escapeHtml(s.summary)}</p>
@@ -3478,11 +3432,11 @@ HTML_TEMPLATE = """<!DOCTYPE html>
         suiteCompareChart.setOption({
           animationDuration: 350,
           textStyle: { fontFamily: FONT_STACK },
-          grid: { left: 132, right: 64, top: 10, bottom: 26 },
+          grid: { left: 132, right: 64, top: 10, bottom: 14 },
           tooltip: {
             trigger: "axis",
             axisPointer: { type: "none" },
-            backgroundColor: "#182026",
+            backgroundColor: TOOLTIP_BG,
             borderWidth: 0,
             padding: [10, 14],
             textStyle: { color: "#F8FAFC", fontSize: 12.5, fontFamily: FONT_STACK },
@@ -3503,15 +3457,15 @@ HTML_TEMPLATE = """<!DOCTYPE html>
             interval: 0.05,
             axisLine: { show: false },
             axisTick: { show: false },
-            splitLine: { lineStyle: { color: "#EEF0EC" } },
-            axisLabel: { color: "#6C7882", fontSize: 12, formatter: (v) => v.toFixed(2).replace(".", ",") },
+            splitLine: { lineStyle: { color: SPLIT_LINE } },
+            axisLabel: { show: false },
           },
           yAxis: {
             type: "category",
             data: rows.map((r) => r.display_name),
-            axisLine: { lineStyle: { color: "#D0D6D1" } },
+            axisLine: { lineStyle: { color: AXIS_LINE } },
             axisTick: { show: false },
-            axisLabel: { color: "#182026", fontWeight: 600, fontSize: 13, margin: 12 },
+            axisLabel: { color: "#111827", fontWeight: 600, fontSize: 13, margin: 12 },
           },
           series: [
             {
@@ -3528,7 +3482,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
                 show: true,
                 position: "right",
                 distance: 8,
-                color: "#182026",
+                color: "#111827",
                 fontSize: 13,
                 fontWeight: 700,
                 formatter: (p) => fmtAP(p.value),
@@ -3636,7 +3590,6 @@ HTML_TEMPLATE = """<!DOCTYPE html>
             </div>
             <div class="card-footer">
               ${warnHtml}
-              <span class="card-cta">${detailOpenVersion === rec.version ? "Đang mở" : "Chi tiết →"}</span>
             </div>
           `;
 
@@ -3760,11 +3713,11 @@ HTML_TEMPLATE = """<!DOCTYPE html>
         barChart.setOption({
           animationDuration: 350,
           textStyle: { fontFamily: FONT_STACK },
-          grid: { left: isNarrow ? 38 : 48, right: isNarrow ? 10 : 20, top: 32, bottom: 32 },
+          grid: { left: 16, right: 16, top: 32, bottom: 32 },
           tooltip: {
             trigger: "axis",
             axisPointer: { type: "none" },
-            backgroundColor: "#182026",
+            backgroundColor: TOOLTIP_BG,
             borderWidth: 0,
             padding: [10, 14],
             textStyle: { color: "#F8FAFC", fontSize: 12.5, fontFamily: FONT_STACK },
@@ -3785,9 +3738,9 @@ HTML_TEMPLATE = """<!DOCTYPE html>
           xAxis: {
             type: "category",
             data: DATA.leaders.map((r) => r.version),
-            axisLine: { lineStyle: { color: "#D0D6D1" } },
+            axisLine: { lineStyle: { color: AXIS_LINE } },
             axisTick: { show: false },
-            axisLabel: { color: "#182026", fontSize: 13, fontWeight: 600, margin: 12, rotate: 0 },
+            axisLabel: { color: "#111827", fontSize: 13, fontWeight: 600, margin: 12, rotate: 0 },
           },
           yAxis: {
             type: "value",
@@ -3796,8 +3749,8 @@ HTML_TEMPLATE = """<!DOCTYPE html>
             interval: 0.05,
             axisLine: { show: false },
             axisTick: { show: false },
-            splitLine: { lineStyle: { color: "#EEF0EC" } },
-            axisLabel: { color: "#6C7882", fontSize: 12, formatter: (v) => v.toFixed(2).replace(".", ",") },
+            splitLine: { lineStyle: { color: SPLIT_LINE } },
+            axisLabel: { show: false },
           },
           series: [
             {
@@ -3808,7 +3761,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
                 return {
                   value: r.ap_m7_mean,
                   itemStyle: { color: high ? ACCENT : BAR_MUTED, borderRadius: [7, 7, 0, 0] },
-                  label: { color: high ? "#182026" : "#495660" },
+                  label: { color: high ? "#111827" : "#4B5563" },
                 };
               }),
               label: {
@@ -3828,7 +3781,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
 
       function renderBarChartSvgFallback(container, yMax) {
         const w = 960, h = 280;
-        const padL = 52, padR = 20, padT = 34, padB = 34;
+        const padL = 20, padR = 20, padT = 34, padB = 34;
         const plotW = w - padL - padR, plotH = h - padT - padB;
         const step = plotW / DATA.leaders.length;
         const barW = Math.min(58, step * 0.48);
@@ -3836,8 +3789,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
         let ticksHtml = "";
         for (let v = 0; v <= yMax + 1e-9; v += 0.05) {
           const y = padT + plotH - (v / yMax) * plotH;
-          ticksHtml += `<line x1="${padL}" y1="${y}" x2="${w - padR}" y2="${y}" stroke="#EEF0EC" />`;
-          ticksHtml += `<text x="${padL - 10}" y="${y + 4}" text-anchor="end" font-size="12" fill="#6C7882">${v.toFixed(2).replace(".", ",")}</text>`;
+          ticksHtml += `<line x1="${padL}" y1="${y}" x2="${w - padR}" y2="${y}" stroke="#ECEFF6" />`;
         }
 
         let barsHtml = "";
@@ -3848,12 +3800,12 @@ HTML_TEMPLATE = """<!DOCTYPE html>
           const fill = isTopCluster(rec.ap_m7_mean) ? ACCENT : BAR_MUTED;
           barsHtml += `
             <rect x="${cx - barW / 2}" y="${by}" width="${barW}" height="${bh}" rx="7" fill="${fill}" style="cursor:pointer" data-v="${rec.version}" />
-            <text x="${cx}" y="${by - 8}" text-anchor="middle" font-size="13" font-weight="700" fill="#182026">${fmtAP(rec.ap_m7_mean)}</text>
-            <text x="${cx}" y="${h - 10}" text-anchor="middle" font-size="13" font-weight="600" fill="#182026">${rec.version}</text>
+            <text x="${cx}" y="${by - 8}" text-anchor="middle" font-size="13" font-weight="700" fill="#111827">${fmtAP(rec.ap_m7_mean)}</text>
+            <text x="${cx}" y="${h - 10}" text-anchor="middle" font-size="13" font-weight="600" fill="#111827">${rec.version}</text>
           `;
         });
 
-        container.innerHTML = `<svg class="svg-fallback" viewBox="0 0 ${w} ${h}" role="img" aria-label="Biểu đồ AP tháng 7 theo phiên bản">${ticksHtml}<line x1="${padL}" y1="${padT + plotH}" x2="${w - padR}" y2="${padT + plotH}" stroke="#D0D6D1" />${barsHtml}</svg>`;
+        container.innerHTML = `<svg class="svg-fallback" viewBox="0 0 ${w} ${h}" role="img" aria-label="Biểu đồ AP tháng 7 theo phiên bản">${ticksHtml}<line x1="${padL}" y1="${padT + plotH}" x2="${w - padR}" y2="${padT + plotH}" stroke="#CFD5E6" />${barsHtml}</svg>`;
         container.querySelectorAll("rect[data-v]").forEach((el) => {
           el.addEventListener("click", () => selectVersion(el.dataset.v, true));
         });
@@ -3954,7 +3906,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
           grid: { left: isNarrow ? 148 : 215, right: isNarrow ? 10 : 24, top: 14, bottom: 68 },
           tooltip: {
             position: "top",
-            backgroundColor: "#182026",
+            backgroundColor: TOOLTIP_BG,
             borderWidth: 0,
             padding: [10, 14],
             textStyle: { color: "#F8FAFC", fontSize: 12.5, fontFamily: FONT_STACK },
@@ -3975,14 +3927,14 @@ HTML_TEMPLATE = """<!DOCTYPE html>
             data: DATA.heatmap.versions,
             axisLine: { show: false },
             axisTick: { show: false },
-            axisLabel: { color: "#182026", fontWeight: 600, fontSize: 12.5, rotate: 0 },
+            axisLabel: { color: "#111827", fontWeight: 600, fontSize: 12.5, rotate: 0 },
           },
           yAxis: {
             type: "category",
             data: DATA.heatmap.methods.map((m) => m.display_name),
             axisLine: { show: false },
             axisTick: { show: false },
-            axisLabel: { color: "#495660", fontSize: 12, margin: 10 },
+            axisLabel: { color: "#4B5563", fontSize: 12, margin: 10 },
           },
           visualMap: {
             min: DATA.heatmap.min_ap,
@@ -3994,8 +3946,8 @@ HTML_TEMPLATE = """<!DOCTYPE html>
             itemWidth: 12,
             itemHeight: 168,
             text: ["Cao (" + fmtAP(DATA.heatmap.max_ap) + ")", "Thấp (" + fmtAP(DATA.heatmap.min_ap) + ")"],
-            textStyle: { color: "#495660", fontSize: 12 },
-            inRange: { color: ["#F0F3F2", "#CBE4E4", "#7BB8BA", "#378B8E", ACCENT] },
+            textStyle: { color: "#4B5563", fontSize: 12 },
+            inRange: { color: ["#F1F3FA", "#D4DAF6", "#9DA9EC", "#6476DD", ACCENT] },
           },
           series: [
             {
@@ -4003,7 +3955,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
               data: seriesData,
               label: { show: false },
               itemStyle: { borderColor: "#FFFFFF", borderWidth: 2, borderRadius: 4 },
-              emphasis: { itemStyle: { borderColor: "#182026", borderWidth: 1.5 } },
+              emphasis: { itemStyle: { borderColor: "#111827", borderWidth: 1.5 } },
             },
           ],
         });
@@ -4083,7 +4035,6 @@ HTML_TEMPLATE = """<!DOCTYPE html>
         if (activeTab === "dataset") {
           if (fraudMonthChart) fraudMonthChart.resize();
           if (missingFeatureChart) missingFeatureChart.resize();
-          if (datasetSamplingChart) datasetSamplingChart.resize();
         } else if (activeTab === "methods") {
           if (suiteCompareChart) suiteCompareChart.resize();
         } else if (activeTab === "results") {

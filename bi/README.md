@@ -28,3 +28,4 @@ bi/
 ├── data_versions/         # Dữ liệu kết quả V1–V6 (792 dòng) & đối chiếu
 └── eda/                   # Số liệu EDA (tỷ lệ gian lận theo tháng, biến thiếu)
 ```
+
