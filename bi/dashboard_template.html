@@ -206,8 +206,8 @@ tr.group td { background: var(--surface-2); font-weight: 600; color: var(--ink-2
 }
 </style>
 <script>
-try { document.documentElement.dataset.skin = localStorage.getItem("ds317.bi.skin") || "graphite"; }
-catch (e) { document.documentElement.dataset.skin = "graphite"; }
+try { document.documentElement.dataset.skin = localStorage.getItem("ds317.bi.skin") || "plum"; }
+catch (e) { document.documentElement.dataset.skin = "plum"; }
 </script>
 </head>
 <body>
@@ -1010,13 +1010,13 @@ slider.addEventListener("input", () => {
 document.getElementById("ops-reset").addEventListener("click", () => setOps(frozenIdx()));
 state.opsIdx = frozenIdx(); slider.value = Math.round(proj(curve[state.opsIdx]).perDay);
 
-const SKINS = [["graphite", "Than chì"], ["plum", "Hồng"], ["blue", "Xanh biển"]];
+const SKINS = [["plum", "Hồng"], ["graphite", "Than chì"], ["blue", "Xanh biển"]];
 function applySkin(k) {
   document.documentElement.dataset.skin = k;
   try { localStorage.setItem("ds317.bi.skin", k); } catch (e) { /* file:// có thể chặn lưu */ }
   segButtons("skin", SKINS, k, applySkin);
 }
-applySkin(document.documentElement.dataset.skin || "graphite");
+applySkin(document.documentElement.dataset.skin || "plum");
 renderKpis(); renderP1Text(); renderP2Text(); renderP3Text(); renderP4Text(); renderOpsTiles(); renderOpsTable();
 show(location.hash.slice(1) || "p1");
 })();
