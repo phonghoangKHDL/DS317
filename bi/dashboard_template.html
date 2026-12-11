@@ -161,7 +161,6 @@ tr.group td { background: var(--surface-2); font-weight: 600; color: var(--ink-2
 .recs b { display: block; }
 .recs .ev { color: var(--ink-2); font-size: 13px; }
 
-footer { color: var(--ink-3); font-size: 12px; padding: 18px 0 30px; border-top: 1px solid var(--hair); }
 
 #tip {
   position: fixed; z-index: 10; pointer-events: none; background: var(--surface); color: var(--ink);
@@ -342,7 +341,6 @@ footer { color: var(--ink-3); font-size: 12px; padding: 18px 0 30px; border-top:
     </div>
   </section>
 
-  <footer id="foot"></footer>
 </div>
 <div id="tip" role="tooltip" hidden></div>
 
@@ -948,10 +946,6 @@ window.addEventListener("afterprint", () => show(state.page));
 // ---------- khởi tạo ----------
 document.getElementById("scope").innerHTML =
   `Kết quả đánh giá: <b>tháng 7</b> · ${int(T.rows)} hồ sơ<br>Mô hình: <b>${C.version} · ${C.display_name} không trọng số</b>`;
-document.getElementById("foot").innerHTML =
-  `Nguồn: <code>bi_metrics.csv</code> (${D.versions.length} phiên bản × 22 cấu hình × 3 seed × 2 tháng). ` +
-  `Quy tắc: chọn cấu hình và ngưỡng ở tháng 6, báo cáo tháng 7. Đường cong ở trang 4 lấy từ mô hình demo seed ${OPS.seed} trên tháng 6. ` +
-  `Thiệt hại tính theo giả định nhập ở trang 4. Dựng lại bằng <code>python bi/build_bi.py --data bi/data_versions --out bi</code>.`;
 const lossIn = document.getElementById("in-loss"), costIn = document.getElementById("in-cost");
 lossIn.value = state.loss; costIn.value = state.cost;
 const onAssume = () => {
