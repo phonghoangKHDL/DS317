@@ -1,0 +1,19 @@
+{
+ "source": "demo/backend/train_model.py (meta.json: threshold_curve)",
+ "model": "LightGBM (lgbm_none), data scenario V1",
+ "seed": 42,
+ "month": 6,
+ "frozen_threshold": 0.04390645417438463,
+ "max_fpr": 0.05,
+ "base_sha256": "7bf10a37ce07e72e14c1b09e5efee3d27261baff4facc7da767b0474dcf9b809",
+ "month7_at_frozen_threshold": {
+  "n": 96843,
+  "fraud": 1428,
+  "alerts": 4591,
+  "caught": 765,
+  "missed": 663,
+  "false_alerts": 3826,
+  "fpr_older": 0.09739570577189975,
+  "fpr_younger": 0.031659572421422214
+ }
+}

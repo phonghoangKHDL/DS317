@@ -1,0 +1,981 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BI · Phát hiện gian lận mở tài khoản (BAF) · Nhóm 7 DS317</title>
+<style>
+:root {
+  color-scheme: light;
+  --page: #f5f6f8;
+  --surface: #ffffff;
+  --surface-2: #f9fafb;
+  --ink: #191919;
+  --ink-2: #5f6670;
+  --ink-3: #8a9099;
+  --hair: #e7e8eb;
+  --axis: #c2c4c9;
+  --border: rgba(11, 11, 11, 0.10);
+  --accent: #1b64be;
+  --accent-soft: #e8f1fc;
+  /* Màu theo vai trò, dùng thống nhất trên mọi trang */
+  --no-weight: #257de0;      /* Không đánh trọng số */
+  --weighted: #f47230;       /* Có đánh trọng số */
+  --young: #00b894;          /* Dưới 50 tuổi */
+  --old: #6a4ce2;            /* Từ 50 tuổi */
+  --data: #8c96a5;           /* Số liệu mô tả (không phải nhóm so sánh) */
+  --data-strong: #3e4a5c;    /* Điểm nhấn trong số liệu mô tả */
+  --good-text: #006c10;
+  --bad-text: #c42f30;
+  --good: #0aac23;
+  --critical: #dc3c3d;
+  --warning: #fbb315;
+  --band: #eef0f3;
+}
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme="light"])) {
+    color-scheme: dark;
+    --page: #0b0b0b; --surface: #191919; --surface-2: #202020;
+    --ink: #efefef; --ink-2: #a3a3a3; --ink-3: #7d7d7d;
+    --hair: #303030; --axis: #474747; --border: rgba(255,255,255,0.10);
+    --accent: #6aabf1; --accent-soft: #15243a;
+    --no-weight: #338ced; --weighted: #e76624; --young: #00a888; --old: #9887ef;
+    --data: #6f7886; --data-strong: #c9ced6;
+    --good-text: #53c556; --bad-text: #eb6263; --band: #262626;
+  }
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  background: var(--page); color: var(--ink);
+  font-size: 14px; line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+.wrap { max-width: 1240px; margin: 0 auto; padding: 0 24px; }
+
+/* Thanh đầu trang */
+.top { background: var(--surface); border-bottom: 1px solid var(--hair); }
+.top .wrap { display: flex; align-items: center; gap: 16px; padding-top: 14px; padding-bottom: 14px; }
+.brand { display: flex; flex-direction: column; }
+.brand b { font-size: 15px; letter-spacing: -0.01em; }
+.brand span { color: var(--ink-2); font-size: 12.5px; }
+.top .scope { margin-left: auto; text-align: right; color: var(--ink-2); font-size: 12.5px; }
+.top .scope b { color: var(--ink); font-weight: 600; }
+.btn {
+  font: inherit; font-size: 13px; border: 1px solid var(--border); background: var(--surface);
+  color: var(--ink); border-radius: 8px; padding: 6px 12px; cursor: pointer;
+}
+.btn:hover { background: var(--surface-2); }
+.btn:focus-visible, .tab:focus-visible, .seg button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* Hàng KPI */
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; padding: 18px 0 6px; }
+.kpi { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px 14px; }
+.kpi .lbl { color: var(--ink-2); font-size: 12.5px; display: flex; gap: 6px; align-items: center; }
+.kpi .val { font-size: 30px; font-weight: 650; letter-spacing: -0.02em; line-height: 1.15; margin-top: 4px; }
+.kpi .val small { font-size: 15px; font-weight: 500; color: var(--ink-2); letter-spacing: 0; }
+.kpi .sub { color: var(--ink-2); font-size: 12.5px; margin-top: 4px; }
+.kpi .sub b { color: var(--ink); font-weight: 600; }
+.status { display: inline-flex; align-items: center; gap: 4px; font-weight: 600; }
+.status.good { color: var(--good-text); }
+.status.bad { color: var(--bad-text); }
+.kpi-note { color: var(--ink-3); font-size: 12px; padding: 0 2px 4px; }
+
+/* Thanh trang */
+.tabs { display: flex; gap: 4px; box-shadow: inset 0 -1px 0 var(--hair); margin-top: 10px; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+.tab {
+  font: inherit; font-size: 14px; background: none; border: 0; cursor: pointer; color: var(--ink-2);
+  padding: 10px 14px 10px; border-bottom: 2px solid transparent; white-space: nowrap;
+}
+.tab .n { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--band); font-size: 12px; margin-right: 6px; color: var(--ink-2); }
+.tab[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); font-weight: 600; }
+.tab[aria-selected="true"] .n { background: var(--accent); color: #fff; }
+
+/* Trang */
+.page { padding: 22px 0 40px; }
+.page[hidden] { display: none; }
+.q { color: var(--accent); font-size: 12.5px; font-weight: 600; letter-spacing: 0.02em; text-transform: uppercase; }
+h1 { font-size: 24px; line-height: 1.3; letter-spacing: -0.015em; margin: 6px 0 8px; max-width: 980px; font-weight: 680; }
+.lede { color: var(--ink-2); max-width: 900px; margin: 0 0 18px; font-size: 14.5px; }
+.lede b { color: var(--ink); }
+.grid2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
+.grid-7-5 { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 16px; }
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 18px 20px 14px; min-width: 0; }
+.card + .card, .grid2 + .card, .card + .grid2, .grid-7-5 + .card, .card + .grid-7-5 { margin-top: 16px; }
+.grid2 > .card, .grid-7-5 > .card { margin-top: 0; }
+.card h2 { font-size: 15px; margin: 0; font-weight: 620; letter-spacing: -0.005em; }
+.card .sub { color: var(--ink-2); font-size: 12.5px; margin: 2px 0 10px; }
+.card .foot { color: var(--ink-3); font-size: 12px; margin-top: 8px; }
+.chart { width: 100%; position: relative; }
+.chart svg { display: block; overflow: visible; }
+.chart text { font-family: inherit; }
+.legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 12.5px; color: var(--ink-2); margin: 0 0 6px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: -1px; }
+.legend .line i { width: 16px; height: 0; border-top: 2px solid var(--ink-2); border-radius: 0; vertical-align: 3px; }
+.legend .ref i { width: 0; height: 12px; border-left: 1.5px solid var(--ink-2); border-radius: 0; }
+
+/* Bộ lọc: một hàng phía trên những gì nó tác động */
+.filters { display: flex; flex-wrap: wrap; gap: 18px; align-items: center; margin: 0 0 14px; padding: 10px 14px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; }
+.filters label, .filters .fl { color: var(--ink-2); font-size: 12.5px; }
+.seg { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; background: var(--surface-2); }
+.seg button { font: inherit; font-size: 13px; border: 0; background: none; padding: 5px 11px; cursor: pointer; color: var(--ink-2); }
+.seg button + button { border-left: 1px solid var(--border); }
+.seg button[aria-pressed="true"] { background: var(--surface); color: var(--ink); font-weight: 600; box-shadow: inset 0 -2px 0 var(--accent); }
+.filters .hint { color: var(--ink-3); font-size: 12px; margin-left: auto; }
+
+/* Bảng */
+details.table { margin-top: 8px; }
+details.table summary { cursor: pointer; color: var(--accent); font-size: 12.5px; }
+.tscroll { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 13px; }
+th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--hair); }
+th { color: var(--ink-2); font-weight: 600; font-size: 12px; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+tr.group td { background: var(--surface-2); font-weight: 600; color: var(--ink-2); font-size: 12px; }
+.up { color: var(--good-text); font-weight: 600; }
+.down { color: var(--bad-text); font-weight: 600; }
+.flat { color: var(--ink-2); }
+
+/* Dữ kiện ngắn */
+.facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; }
+.fact { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 12px 16px; }
+.fact b { display: block; font-size: 18px; letter-spacing: -0.01em; }
+.fact span { color: var(--ink-2); font-size: 12.5px; }
+
+/* Trang vận hành */
+.ops-ctl { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 16px; align-items: center; margin-bottom: 8px; }
+.ops-ctl input[type=range] { width: 100%; accent-color: var(--no-weight); }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+.tile { border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; background: var(--surface-2); }
+.tile .lbl { color: var(--ink-2); font-size: 12px; }
+.tile .val { font-size: 21px; font-weight: 650; letter-spacing: -0.015em; }
+.tile .sub { color: var(--ink-2); font-size: 12px; margin: 0; }
+.tile.wide { grid-column: 1 / -1; }
+.assume { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; margin-top: 12px; }
+.assume label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--ink-2); }
+.assume input { font: inherit; font-size: 14px; padding: 6px 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--ink); font-variant-numeric: tabular-nums; }
+.recs { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; counter-reset: rec; }
+.recs li { display: grid; grid-template-columns: 28px 1fr; gap: 12px; padding: 12px 14px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); }
+.recs li::before { counter-increment: rec; content: counter(rec); display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); font-weight: 700; }
+.recs b { display: block; }
+.recs .ev { color: var(--ink-2); font-size: 13px; }
+
+footer { color: var(--ink-3); font-size: 12px; padding: 18px 0 30px; border-top: 1px solid var(--hair); }
+
+#tip {
+  position: fixed; z-index: 10; pointer-events: none; background: var(--surface); color: var(--ink);
+  border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; font-size: 12.5px; line-height: 1.45;
+  box-shadow: 0 6px 18px rgba(0,0,0,0.12); max-width: 300px;
+}
+#tip b { font-weight: 600; }
+#tip .k { color: var(--ink-2); }
+
+@media (max-width: 960px) {
+  .grid2, .grid-7-5, .facts { grid-template-columns: minmax(0, 1fr); }
+  .top .scope { display: none; }
+}
+@media print {
+  body { background: #fff; }
+  .tabs, .btn, #tip, .filters .hint { display: none !important; }
+  .page[hidden] { display: block !important; }
+  .page { break-before: page; }
+  .card, .kpi, .fact, .recs li { break-inside: avoid; }
+}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <div class="brand">
+      <b>Phát hiện gian lận mở tài khoản ngân hàng</b>
+      <span>Dashboard BI · Đánh trọng số mẫu trên BAF Base · Nhóm 7 DS317</span>
+    </div>
+    <div class="scope" id="scope"></div>
+    <button class="btn" type="button" onclick="window.print()">In / Lưu PDF</button>
+  </div>
+</header>
+
+<div class="wrap">
+  <section class="kpis" id="kpis" aria-label="Chỉ số chính"></section>
+  <div class="kpi-note" id="kpi-note"></div>
+
+  <nav class="tabs" role="tablist" aria-label="Các trang">
+    <button class="tab" role="tab" id="tab-p1" aria-controls="p1" data-page="p1"><span class="n">1</span>Bài toán &amp; dữ liệu</button>
+    <button class="tab" role="tab" id="tab-p2" aria-controls="p2" data-page="p2"><span class="n">2</span>Có vs không trọng số</button>
+    <button class="tab" role="tab" id="tab-p3" aria-controls="p3" data-page="p3"><span class="n">3</span>Công bằng theo nhóm tuổi</button>
+    <button class="tab" role="tab" id="tab-p4" aria-controls="p4" data-page="p4"><span class="n">4</span>Vận hành &amp; khuyến nghị</button>
+  </nav>
+
+  <!-- TRANG 1 -->
+  <section class="page" id="p1" role="tabpanel" aria-labelledby="tab-p1">
+    <div class="q">Câu hỏi: Vì sao phát hiện gian lận mở tài khoản là bài toán khó?</div>
+    <h1 id="p1-h"></h1>
+    <p class="lede" id="p1-lede"></p>
+    <div class="facts" id="p1-facts"></div>
+    <div class="grid2">
+      <div class="card">
+        <h2>Tỉ lệ hồ sơ gian lận theo tháng, tháng 0–7</h2>
+        <div class="sub">Phần trăm hồ sơ có nhãn gian lận trong mỗi tháng. Dải dưới trục cho biết tháng đó dùng để làm gì.</div>
+        <div class="chart" id="c-monthly"></div>
+        <details class="table"><summary>Xem bảng số liệu</summary><div id="t-monthly"></div></details>
+      </div>
+      <div class="card">
+        <h2>Tỉ lệ ô trống của các biến có dữ liệu thiếu</h2>
+        <div class="sub" id="c-missing-sub"></div>
+        <div class="chart" id="c-missing"></div>
+        <details class="table"><summary>Xem bảng số liệu</summary><div id="t-missing"></div></details>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Sáu kịch bản xử lý dữ liệu đem so sánh (V1–V6)</h2>
+      <div class="sub">Cùng bộ BAF Base, khác cách xử lý ô trống và cách tăng mẫu gian lận trên tập huấn luyện. Tháng 6 và 7 giữ nguyên để so sánh công bằng.</div>
+      <div id="t-scen"></div>
+    </div>
+  </section>
+
+  <!-- TRANG 2 -->
+  <section class="page" id="p2" role="tabpanel" aria-labelledby="tab-p2" hidden>
+    <div class="q">Câu hỏi: Đánh trọng số mẫu có giúp mô hình bắt thêm gian lận không?</div>
+    <h1 id="p2-h"></h1>
+    <p class="lede" id="p2-lede"></p>
+    <div class="filters">
+      <span class="fl">Phiên bản dữ liệu</span>
+      <div class="seg" id="f2-ver"></div>
+      <span class="fl">Chỉ số</span>
+      <div class="seg" id="f2-metric"></div>
+      <span class="hint" id="f2-hint"></span>
+    </div>
+    <div class="card">
+      <h2 id="c-dumb-title"></h2>
+      <div class="sub" id="c-dumb-sub"></div>
+      <div class="legend">
+        <span><i style="background:var(--no-weight)"></i>Không trọng số (đối chứng cùng họ)</span>
+        <span><i style="background:var(--weighted)"></i>Có đánh trọng số mẫu</span>
+        <span class="ref"><i></i>Mô hình đã chọn (V1 · LightGBM không trọng số)</span>
+      </div>
+      <div class="chart" id="c-dumb"></div>
+      <div class="foot">Thanh mảnh hai bên mỗi chấm: ±1 độ lệch chuẩn qua 3 seed. ▲/▼ chỉ khi chênh lệch lớn hơn độ lệch chuẩn gộp; nhỏ hơn thì ghi ≈ (ngang nhau).</div>
+      <details class="table"><summary>Xem bảng số liệu</summary><div id="t-dumb"></div></details>
+    </div>
+    <div class="card">
+      <h2 id="t-delta-title"></h2>
+      <div class="sub" id="t-delta-sub"></div>
+      <div id="t-delta"></div>
+    </div>
+  </section>
+
+  <!-- TRANG 3 -->
+  <section class="page" id="p3" role="tabpanel" aria-labelledby="tab-p3" hidden>
+    <div class="q">Câu hỏi: Mô hình có đối xử khác nhau với khách hàng theo độ tuổi không?</div>
+    <h1 id="p3-h"></h1>
+    <p class="lede" id="p3-lede"></p>
+    <div class="grid-7-5">
+      <div class="card">
+        <h2>Tỉ lệ cảnh báo nhầm và tỉ lệ bắt được theo nhóm tuổi, tháng 7</h2>
+        <div class="sub">Mô hình đã chọn ở ngưỡng chốt từ tháng 6. Trung bình 3 seed.</div>
+        <div class="legend" id="p3-legend"></div>
+        <div class="chart" id="c-age"></div>
+        <details class="table"><summary>Xem bảng số liệu</summary><div id="t-age"></div></details>
+      </div>
+      <div class="card">
+        <h2>Cách đọc chỉ số công bằng</h2>
+        <div class="sub">Tỉ lệ FPR = FPR nhóm thấp hơn ÷ FPR nhóm cao hơn.</div>
+        <div id="p3-explain"></div>
+      </div>
+    </div>
+    <div class="filters" style="margin-top:16px">
+      <span class="fl">Phiên bản dữ liệu</span>
+      <div class="seg" id="f3-ver"></div>
+      <span class="hint">1 = hai nhóm bị cảnh báo nhầm như nhau · càng gần 0 càng chênh</span>
+    </div>
+    <div class="card">
+      <h2 id="c-fair-title"></h2>
+      <div class="sub">Mỗi dòng: một cách đánh trọng số so với bản không trọng số cùng họ. Vạch dọc: ngưỡng tham khảo 0,8.</div>
+      <div class="legend">
+        <span><i style="background:var(--no-weight)"></i>Không trọng số</span>
+        <span><i style="background:var(--weighted)"></i>Có đánh trọng số mẫu</span>
+        <span class="ref"><i></i>Ngưỡng tham khảo 0,8</span>
+      </div>
+      <div class="chart" id="c-fair"></div>
+      <details class="table"><summary>Xem bảng số liệu</summary><div id="t-fair"></div></details>
+    </div>
+  </section>
+
+  <!-- TRANG 4 -->
+  <section class="page" id="p4" role="tabpanel" aria-labelledby="tab-p4" hidden>
+    <div class="q">Câu hỏi: Đội rà soát phải xử lý bao nhiêu hồ sơ mỗi ngày, và nên đặt ngưỡng ở đâu?</div>
+    <h1 id="p4-h"></h1>
+    <p class="lede" id="p4-lede"></p>
+    <div class="grid-7-5">
+      <div class="card">
+        <h2>Tỉ lệ bắt được gian lận theo số hồ sơ giữ lại mỗi ngày</h2>
+        <div class="sub" id="c-ops-sub"></div>
+        <div class="legend">
+          <span class="line"><i style="border-color:var(--no-weight)"></i>Đường cong tháng 6 (dùng để chọn ngưỡng)</span>
+          <span><i style="background:var(--data-strong);border-radius:2px;transform:rotate(45deg)"></i>Kết quả thực tế tháng 7</span>
+        </div>
+        <div class="chart" id="c-ops"></div>
+        <div class="ops-ctl">
+          <input type="range" id="ops-slider" min="0" max="10" step="1" aria-label="Số hồ sơ giữ lại mỗi ngày">
+          <button class="btn" type="button" id="ops-reset">Về ngưỡng đã chốt</button>
+        </div>
+        <details class="table"><summary>Xem bảng số liệu</summary><div id="t-ops"></div></details>
+      </div>
+      <div class="card">
+        <h2>Nếu đặt ngưỡng tại điểm đang chọn</h2>
+        <div class="sub">Tỉ lệ đo ở tháng 6, áp lên quy mô tháng 7 (96.843 hồ sơ/tháng, 30 ngày).</div>
+        <div class="tiles" id="ops-tiles"></div>
+        <div class="assume">
+          <label>Thiệt hại trung bình mỗi vụ gian lận (₫)
+            <input type="number" id="in-loss" min="0" step="500000" inputmode="numeric"></label>
+          <label>Chi phí rà soát mỗi hồ sơ (₫)
+            <input type="number" id="in-cost" min="0" step="10000" inputmode="numeric"></label>
+        </div>
+        <div class="foot">Hai con số trên là <b>giả định minh họa</b> (BAF không có số tiền). Thay bằng số liệu của ngân hàng; KPI ở đầu trang cập nhật theo.</div>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Khuyến nghị</h2>
+      <div class="sub">Mỗi khuyến nghị kèm con số làm căn cứ, lấy từ các trang trước.</div>
+      <ol class="recs" id="recs"></ol>
+    </div>
+  </section>
+
+  <footer id="foot"></footer>
+</div>
+<div id="tip" role="tooltip" hidden></div>
+
+<script type="application/json" id="bi-data">__BI_DATA_JSON__</script>
+<script>
+(function () {
+"use strict";
+const D = JSON.parse(document.getElementById("bi-data").textContent);
+const C = D.chosen, M7 = C.m7, T = D.test, OPS = D.ops;
+
+// ---------- định dạng số kiểu Việt Nam ----------
+const nf = (x, d = 1) => Number(x).toLocaleString("vi-VN", { minimumFractionDigits: d, maximumFractionDigits: d });
+const pct = (x, d = 1) => nf(x * 100, d) + "%";
+const int = (x) => Math.round(x).toLocaleString("vi-VN");
+const signed = (x, d) => { const r = Math.abs(x) < 0.5 * Math.pow(10, -d) ? 0 : x; return (r > 0 ? "+" : r < 0 ? "−" : "±") + nf(Math.abs(r), d); };
+const vnd = (x) => {
+  const a = Math.abs(x), s = x < 0 ? "−" : "";
+  if (a >= 1e9) return s + nf(a / 1e9, 2) + " tỷ ₫";
+  if (a >= 1e6) return s + nf(a / 1e6, 0) + " triệu ₫";
+  return s + int(a) + " ₫";
+};
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+// ---------- trạng thái ----------
+const state = {
+  page: "p1",
+  v2: "V1", metric: "ap",
+  v3: "V1",
+  loss: OPS.loss_per_fraud_vnd, cost: OPS.review_cost_vnd,
+  opsIdx: null,
+};
+
+// ---------- SVG ----------
+const NS = "http://www.w3.org/2000/svg";
+function el(tag, attrs, parent) {
+  const e = document.createElementNS(NS, tag);
+  for (const k in attrs || {}) e.setAttribute(k, attrs[k]);
+  if (parent) parent.appendChild(e);
+  return e;
+}
+const HALO = { stroke: "var(--surface)", "stroke-width": 4, "paint-order": "stroke", "stroke-linejoin": "round" };
+function txt(parent, x, y, s, attrs) {
+  const t = el("text", Object.assign({ x, y, fill: "var(--ink-2)", "font-size": 12 }, attrs || {}), parent);
+  t.textContent = s;
+  return t;
+}
+function svgIn(host, h, label) {
+  host.innerHTML = "";
+  const w = Math.max(200, host.clientWidth);
+  const s = el("svg", { width: w, height: h, viewBox: `0 0 ${w} ${h}`, role: "img", "aria-label": label }, host);
+  return [s, w];
+}
+function niceStep(range, n) {
+  const raw = range / n, p = Math.pow(10, Math.floor(Math.log10(raw))), f = raw / p;
+  return (f < 1.5 ? 1 : f < 3 ? 2 : f < 7 ? 5 : 10) * p;
+}
+// Mốc trên cùng của trục luôn ≥ giá trị lớn nhất
+function niceTop(v, n) { const st = niceStep(v, n); return Math.ceil(v / st - 1e-9) * st; }
+function ticks(lo, hi, n) {
+  const st = niceStep(hi - lo, n), out = [];
+  for (let v = Math.ceil(lo / st) * st; v <= hi + st * 1e-6; v += st) out.push(+v.toFixed(10));
+  return out;
+}
+// Thanh đứng: bo 4px ở đầu dữ liệu, chân bám đường đáy
+function vbar(x, y, w, h, r = 4) {
+  r = Math.min(r, w / 2, h);
+  return `M${x},${y + h}V${y + r}Q${x},${y} ${x + r},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h}Z`;
+}
+function hbar(x, y, w, h, r = 4) {
+  r = Math.min(r, h / 2, w);
+  return `M${x},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h - r}Q${x + w},${y + h} ${x + w - r},${y + h}H${x}Z`;
+}
+
+// ---------- tooltip (bàn phím cũng xem được) ----------
+const tip = document.getElementById("tip");
+function showTip(cx, cy, html) {
+  tip.innerHTML = html; tip.hidden = false;
+  const r = tip.getBoundingClientRect(), pad = 14;
+  let x = cx + pad, y = cy + pad;
+  if (x + r.width > innerWidth - 8) x = cx - r.width - pad;
+  if (y + r.height > innerHeight - 8) y = cy - r.height - pad;
+  tip.style.left = x + "px"; tip.style.top = y + "px";
+}
+function hideTip() { tip.hidden = true; }
+function hover(node, html) {
+  node.style.cursor = "default";
+  node.setAttribute("tabindex", "0");
+  node.addEventListener("mousemove", (e) => showTip(e.clientX, e.clientY, typeof html === "function" ? html() : html));
+  node.addEventListener("mouseleave", hideTip);
+  node.addEventListener("focus", () => { const b = node.getBoundingClientRect(); showTip(b.right, b.top, typeof html === "function" ? html() : html); });
+  node.addEventListener("blur", hideTip);
+}
+
+function table(host, head, rows, numCols) {
+  const nc = new Set(numCols || []);
+  let h = "<table><thead><tr>" + head.map((c, i) => `<th class="${nc.has(i) ? "num" : ""}">${c}</th>`).join("") + "</tr></thead><tbody>";
+  for (const r of rows) {
+    if (r.group) { h += `<tr class="group"><td colspan="${head.length}">${r.group}</td></tr>`; continue; }
+    h += "<tr>" + r.map((c, i) => `<td class="${nc.has(i) ? "num" : ""}">${c}</td>`).join("") + "</tr>";
+  }
+  host.innerHTML = `<div class="tscroll">${h}</tbody></table></div>`;
+}
+
+// ---------- số liệu dùng chung ----------
+const monthly = D.data.monthly;
+const minMonth = monthly.reduce((a, b) => (b.fraud_share < a.fraud_share ? b : a));
+const lastMonth = monthly[monthly.length - 1];
+const caught7 = M7.tpr * T.fraud;
+const falseAlerts7 = M7.fpr * T.legit;
+const alerts7 = M7.alert_rate * T.rows;
+const perDay7 = alerts7 / OPS.days_per_month;
+const ageRatio = M7.older_fpr / M7.younger_fpr;
+
+function verdict(d, sdA, sdB) {
+  const s = Math.sqrt((sdA * sdA + sdB * sdB) / 2);
+  return d > s ? "up" : d < -s ? "down" : "flat";
+}
+const ARROW = { up: "▲", down: "▼", flat: "≈" };
+// Đo độ rộng chữ thật để cột nhãn vừa khít, không tràn mép
+const _cv = document.createElement("canvas").getContext("2d");
+function textW(s, size, weight) {
+  _cv.font = `${weight || 400} ${size}px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`;
+  return _cv.measureText(s).width;
+}
+function fitText(s, size, maxW, weight) {
+  if (textW(s, size, weight) <= maxW) return s;
+  let t = s;
+  while (t.length > 3 && textW(t + "…", size, weight) > maxW) t = t.slice(0, -1);
+  return t + "…";
+}
+function deltaHtml(d, v, digits, suffix) {
+  return `<span class="${v}">${ARROW[v]} ${signed(d, digits)}${suffix || ""}</span>`;
+}
+
+// ---------- KPI ----------
+function netValue(tp, alerts) { return tp * state.loss - alerts * state.cost; }
+function renderKpis() {
+  const net = netValue(caught7, alerts7);
+  const fprOk = M7.fpr <= OPS.max_fpr;
+  document.getElementById("kpis").innerHTML = `
+    <div class="kpi"><div class="lbl">Tỉ lệ gian lận · tháng 7</div>
+      <div class="val">${pct(T.fraud / T.rows, 2)}</div>
+      <div class="sub"><b>${int(T.fraud)}</b> / ${int(T.rows)} hồ sơ · cứ ${int(T.rows / T.fraud)} hồ sơ có 1 vụ</div></div>
+    <div class="kpi"><div class="lbl">Bắt được gian lận (TPR) ở ngưỡng đã chọn</div>
+      <div class="val">${pct(M7.tpr)}</div>
+      <div class="sub">≈ <b>${int(caught7)}</b> / ${int(T.fraud)} vụ · ±${nf(M7.tpr_sd * 100, 1)} điểm qua 3 seed</div></div>
+    <div class="kpi"><div class="lbl">Cảnh báo nhầm khách hợp lệ (FPR)</div>
+      <div class="val">${pct(M7.fpr)}</div>
+      <div class="sub"><span class="status ${fprOk ? "good" : "bad"}">${fprOk ? "✓ Dưới" : "⚠ Vượt"} trần ${pct(OPS.max_fpr, 0)}</span> · ≈ ${int(falseAlerts7)} khách bị giữ</div></div>
+    <div class="kpi"><div class="lbl">Thiệt hại tránh được (ròng) · tháng 7</div>
+      <div class="val">${vnd(net)}</div>
+      <div class="sub">${int(caught7)} vụ × ${vnd(state.loss)} − ${int(alerts7)} hồ sơ × ${vnd(state.cost)} · <a href="#p4">giả định ở trang 4</a></div></div>`;
+  document.getElementById("kpi-note").textContent =
+    `Mô hình ${C.version} · ${C.display_name} không đánh trọng số. Ngưỡng chốt ở tháng 6 sao cho FPR ≤ ${pct(OPS.max_fpr, 0)}, đánh giá độc lập trên tháng 7. Trung bình 3 seed.`;
+}
+
+// ---------- TRANG 1 ----------
+function renderP1Text() {
+  const d = D.data;
+  document.getElementById("p1-h").textContent =
+    `Chỉ ${pct(d.fraud_rate, 1)} hồ sơ là gian lận, và tỉ lệ này tăng từ ${pct(minMonth.fraud_share, 2)} (tháng ${minMonth.month}) lên ${pct(lastMonth.fraud_share, 2)} (tháng ${lastMonth.month})`;
+  document.getElementById("p1-lede").innerHTML =
+    `Ngân hàng chấm điểm rủi ro cho mỗi hồ sơ mở tài khoản trực tuyến. Hồ sơ vượt ngưỡng được giữ lại cho đội rà soát. ` +
+    `Ràng buộc nghiệp vụ: <b>không giữ nhầm quá ${pct(OPS.max_fpr, 0)} khách hợp lệ</b> (FPR ≤ ${pct(OPS.max_fpr, 0)}). ` +
+    `Khó ở ba điểm: lớp gian lận rất hiếm (cứ ${int(1 / d.fraud_rate)} hồ sơ mới có 1 vụ), nhiều ô trống, và tỉ lệ gian lận đổi theo thời gian. Vì vậy mô hình được học trên tháng cũ và kiểm tra trên tháng mới.`;
+  const maxMiss = d.missing[0];
+  document.getElementById("p1-facts").innerHTML = `
+    <div class="fact"><b>${int(d.total_rows)} hồ sơ</b><span>8 tháng, ${d.total_features} biến mô tả, ${int(d.total_fraud)} vụ gian lận</span></div>
+    <div class="fact"><b>${d.missing.length}/${d.total_features} biến có ô trống</b><span>Nhiều nhất ${pct(maxMiss.missing_share, 0)} (${esc(maxMiss.label.toLowerCase())})</span></div>
+    <div class="fact"><b>Học 0–5 · Chọn 6 · Đánh giá 7</b><span>${int(d.partitions.train.rows)} · ${int(d.partitions.validation.rows)} · ${int(d.partitions.test.rows)} hồ sơ</span></div>`;
+  document.getElementById("c-missing-sub").textContent =
+    `Phần trăm hồ sơ để trống từng biến, trên toàn bộ ${int(d.total_rows)} hồ sơ. ${d.total_features - d.missing.length} biến còn lại không có ô trống.`;
+
+  table(document.getElementById("t-monthly"), ["Tháng", "Vai trò", "Hồ sơ", "Gian lận", "Tỉ lệ"],
+    monthly.map((m) => [m.month, m.role, int(m.rows), int(m.fraud), pct(m.fraud_share, 2)]), [2, 3, 4]);
+  table(document.getElementById("t-missing"), ["Biến", "Mã cột", "Ô trống", "Tỉ lệ"],
+    d.missing.map((m) => [esc(m.label), `<code>${esc(m.feature)}</code>`, int(m.missing_rows), pct(m.missing_share, 2)]), [2, 3]);
+  table(document.getElementById("t-scen"), ["Phiên bản", "Xử lý ô trống", "Tăng mẫu gian lận (tập huấn luyện)", "Ghi chú"],
+    D.scenarios.map((s) => [`<b>${s.version}</b>`, esc(s.missing), esc(s.sampling),
+      s.version === C.version ? "Dữ liệu gốc, được chọn để triển khai" : ""]));
+}
+
+function chartMonthly() {
+  const host = document.getElementById("c-monthly");
+  const H = 270, m = { l: 46, r: 8, t: 22, b: 62 };
+  const [s, W] = svgIn(host, H, "Tỉ lệ gian lận theo tháng");
+  const pw = W - m.l - m.r, ph = H - m.t - m.b;
+  const ymax = Math.max(...monthly.map((d) => d.fraud_share)) * 1.18;
+  const top = niceTop(ymax, 4), tk = ticks(0, top, 4);
+  const y = (v) => m.t + ph - (v / top) * ph;
+  for (const t of tk) {
+    el("line", { x1: m.l, x2: W - m.r, y1: y(t), y2: y(t), stroke: t === 0 ? "var(--axis)" : "var(--hair)" }, s);
+    txt(s, m.l - 8, y(t) + 4, pct(t, 1), { "text-anchor": "end", "font-size": 11 });
+  }
+  const band = pw / monthly.length, bw = Math.min(40, band * 0.62);
+  monthly.forEach((d, i) => {
+    const cx = m.l + band * i + band / 2, top_ = y(d.fraud_share);
+    const strong = d.month === lastMonth.month;
+    el("path", { d: vbar(cx - bw / 2, top_, bw, m.t + ph - top_), fill: strong ? "var(--data-strong)" : "var(--data)" }, s);
+    if (d.month === minMonth.month || strong || d.month === 0)
+      txt(s, cx, top_ - 6, pct(d.fraud_share, 2), { "text-anchor": "middle", fill: "var(--ink)", "font-size": 11.5, "font-weight": 600 });
+    txt(s, cx, m.t + ph + 16, "T" + d.month, { "text-anchor": "middle", "font-size": 11.5 });
+    const hit = el("rect", { x: m.l + band * i, y: m.t, width: band, height: ph, fill: "transparent" }, s);
+    hover(hit, `<b>Tháng ${d.month}</b> · ${d.role}<br><span class="k">Hồ sơ</span> ${int(d.rows)}<br><span class="k">Gian lận</span> ${int(d.fraud)} (${pct(d.fraud_share, 2)})`);
+  });
+  // dải vai trò các tháng
+  const groups = [[0, 5, "Huấn luyện"], [6, 6, "Chọn"], [7, 7, "Đánh giá"]];
+  const by = m.t + ph + 28;
+  for (const [a, b, lab] of groups) {
+    const x0 = m.l + band * a + 2, x1 = m.l + band * (b + 1) - 2;
+    el("rect", { x: x0, y: by, width: x1 - x0, height: 20, rx: 4, fill: "var(--band)" }, s);
+    txt(s, (x0 + x1) / 2, by + 14, lab, { "text-anchor": "middle", "font-size": 11.5, fill: "var(--ink-2)" });
+  }
+}
+
+function chartMissing() {
+  const host = document.getElementById("c-missing");
+  const rows = D.data.missing;
+  const rowH = 34, m = { t: 6, b: 26 };
+  const H = m.t + rows.length * rowH + m.b;
+  const [s, W] = svgIn(host, H, "Tỉ lệ ô trống theo biến");
+  const labW = Math.min(Math.max(...rows.map((r) => textW(r.label, 12))) + 4, W * 0.5), valW = 52;
+  const x0 = labW + 8, pw = W - x0 - valW;
+  const tk = [0, 0.25, 0.5, 0.75, 1];
+  const x = (v) => x0 + v * pw;
+  for (const t of tk) {
+    el("line", { x1: x(t), x2: x(t), y1: m.t, y2: H - m.b, stroke: t === 0 ? "var(--axis)" : "var(--hair)" }, s);
+    txt(s, x(t), H - 8, pct(t, 0), { "text-anchor": "middle", "font-size": 11 });
+  }
+  rows.forEach((r, i) => {
+    const yy = m.t + i * rowH, bh = 14, by = yy + (rowH - bh) / 2;
+    txt(s, labW, by + 11, fitText(r.label, 12, labW), { "text-anchor": "end", fill: "var(--ink)", "font-size": 12 });
+    const w = Math.max(2, r.missing_share * pw);
+    el("path", { d: hbar(x0, by, w, bh), fill: i < 3 ? "var(--data-strong)" : "var(--data)" }, s);
+    txt(s, x0 + w + 6, by + 11, pct(r.missing_share, r.missing_share < 0.01 ? 2 : 0), { fill: "var(--ink)", "font-size": 11.5, "font-weight": 600 });
+    const hit = el("rect", { x: 0, y: yy, width: W, height: rowH, fill: "transparent" }, s);
+    hover(hit, `<b>${esc(r.label)}</b><br><span class="k">${esc(r.feature)}</span><br>${int(r.missing_rows)} ô trống (${pct(r.missing_share, 2)})`);
+  });
+}
+
+// ---------- biểu đồ quả tạ (dùng cho trang 2 và 3) ----------
+// rows: [{group}] hoặc [{label, a:{v,sd}, b:{v,sd}, d, verdict, tipA, tipB}]
+function dumbbell(host, rows, opt) {
+  const rowH = 32, grpH = 26, axisH = 26;
+  let H = axisH + 8;
+  for (const r of rows) H += r.group ? grpH : rowH;
+  const [s, W] = svgIn(host, H, opt.label);
+  const labW = Math.min(Math.max(...rows.map((r) => (r.group ? textW(r.group, 12, 650) : textW(r.label, 12) + 12))) + 6, W * 0.42);
+  const dW = W < 520 ? 76 : 96;
+  const x0 = labW + 14, pw = W - x0 - dW - 10;
+  const vals = [];
+  rows.forEach((r) => { if (!r.group) vals.push(r.a.v - r.a.sd, r.a.v + r.a.sd, r.b.v - r.b.sd, r.b.v + r.b.sd); });
+  if (opt.ref != null) vals.push(opt.ref);
+  let lo = Math.min(...vals), hi = Math.max(...vals);
+  const padv = (hi - lo) * 0.08 || 0.01; lo -= padv; hi += padv;
+  if (opt.clamp) { lo = Math.max(opt.clamp[0], lo); hi = Math.min(opt.clamp[1], hi); }
+  const tk = ticks(lo, hi, 5);
+  const x = (v) => x0 + ((v - lo) / (hi - lo)) * pw;
+  for (const t of tk) {
+    if (t < lo || t > hi) continue;
+    el("line", { x1: x(t), x2: x(t), y1: axisH, y2: H - 4, stroke: "var(--hair)" }, s);
+    txt(s, x(t), 14, opt.fmt(t), { "text-anchor": "middle", "font-size": 11 });
+  }
+  txt(s, W - 4, 14, opt.deltaHead || "Chênh lệch", { "text-anchor": "end", "font-size": 11 });
+  if (opt.ref != null) {
+    el("line", { x1: x(opt.ref), x2: x(opt.ref), y1: axisH - 4, y2: H - 4, stroke: "var(--ink-2)", "stroke-width": 1.5 }, s);
+  }
+  let yy = axisH;
+  for (const r of rows) {
+    if (r.group) {
+      txt(s, 0, yy + 17, fitText(r.group, 12, W - 8, 650), { fill: "var(--ink)", "font-size": 12, "font-weight": 650 });
+      el("line", { x1: 0, x2: W, y1: yy + 24, y2: yy + 24, stroke: "var(--hair)" }, s);
+      yy += grpH; continue;
+    }
+    const cy = yy + rowH / 2;
+    txt(s, 12, cy + 4, fitText(r.label, 12, labW - 12), { fill: "var(--ink)", "font-size": 12 });
+    el("line", { x1: x(r.a.v), x2: x(r.b.v), y1: cy, y2: cy, stroke: "var(--axis)", "stroke-width": 2 }, s);
+    for (const [p, col] of [[r.a, "var(--no-weight)"], [r.b, "var(--weighted)"]]) {
+      el("line", { x1: x(p.v - p.sd), x2: x(p.v + p.sd), y1: cy, y2: cy, stroke: col, "stroke-width": 1.5, opacity: 0.55 }, s);
+    }
+    for (const [p, col] of [[r.a, "var(--no-weight)"], [r.b, "var(--weighted)"]]) {
+      el("circle", { cx: x(p.v), cy, r: 6, fill: col, stroke: "var(--surface)", "stroke-width": 2 }, s);
+    }
+    const t = txt(s, W - 4, cy + 4, "", { "text-anchor": "end", "font-size": 12, "font-weight": 600,
+      fill: r.verdict === "up" ? "var(--good-text)" : r.verdict === "down" ? "var(--bad-text)" : "var(--ink-2)" });
+    t.textContent = `${ARROW[r.verdict]} ${opt.fmtDelta(r.d)}`;
+    const hit = el("rect", { x: 0, y: yy, width: W, height: rowH, fill: "transparent" }, s);
+    hover(hit, r.tip);
+    yy += rowH;
+  }
+}
+
+// ---------- TRANG 2 ----------
+const METRICS = {
+  ap: { name: "AP tháng 7", key: "ap", digits: 3, fmt: (v) => nf(v, 3), fmtDelta: (d) => signed(d, 3),
+        desc: "Average Precision: chất lượng xếp hạng rủi ro trên mọi ngưỡng, càng cao càng tốt." },
+  tpr: { name: "TPR ở ngưỡng đã chốt", key: "tpr", digits: 1, fmt: (v) => pct(v, 0), fmtDelta: (d) => signed(d * 100, 1) + " điểm",
+         desc: "Phần trăm vụ gian lận tháng 7 bị giữ lại ở ngưỡng chốt từ tháng 6 (FPR ≤ 5%)." },
+};
+function famRows(version, key, rowsFor) {
+  const out = [];
+  for (const fam of D.comparison[version]) {
+    out.push({ group: fam.family });
+    for (const v of fam.variants) out.push(rowsFor(fam, v, key));
+  }
+  return out;
+}
+function renderP2Text() {
+  const vc = D.verdict_counts, total = D.delta_rows.length;
+  const v1 = D.comparison.V1;
+  const xgb = v1.find((f) => f.base_method === "xgb_none").variants[0];
+  document.getElementById("p2-h").textContent =
+    `Đánh trọng số mẫu hiếm khi giúp: chỉ ${vc.up}/${total} cặp tăng AP rõ, ${vc.down} cặp giảm rõ, còn lại ngang nhau`;
+  const bestW = D.best_weighted;
+  const v56 = bestW.filter((b) => b.version === "V5" || b.version === "V6");
+  document.getElementById("p2-lede").innerHTML =
+    `Nhóm so sánh từng mô hình với chính nó khi bật/tắt đánh trọng số mẫu, trên cả 6 phiên bản dữ liệu. ` +
+    `Ngoại lệ đáng chú ý: <b>XGBoost có trọng số</b> trên V1 tăng AP ${signed(xgb.d_ap, 3)}, nhưng ở ngưỡng vận hành chỉ bắt được ${pct(xgb.stats.tpr)} gian lận, ` +
+    `thấp hơn mô hình đã chọn (${pct(M7.tpr)}). Trọng số theo lớp chỉ tăng rõ trên V5–V6, tức là bù lại phần SMOTENC làm hỏng; ` +
+    `kể cả vậy AP vẫn chỉ đạt ${v56.map((b) => nf(b.ap, 3) + " (" + b.version + ")").join(" và ")}, dưới mức ${nf(M7.ap, 3)} của mô hình đã chọn.`;
+}
+function segButtons(id, options, current, onPick) {
+  const host = document.getElementById(id);
+  host.innerHTML = "";
+  for (const [val, lab] of options) {
+    const b = document.createElement("button");
+    b.type = "button"; b.textContent = lab; b.setAttribute("aria-pressed", String(val === current));
+    b.addEventListener("click", () => onPick(val));
+    host.appendChild(b);
+  }
+}
+function renderP2() {
+  const ver = state.v2, mt = METRICS[state.metric];
+  segButtons("f2-ver", D.versions.map((v) => [v, v]), ver, (v) => { state.v2 = v; renderP2(); });
+  segButtons("f2-metric", [["ap", "AP"], ["tpr", "TPR ở ngưỡng"]], state.metric, (v) => { state.metric = v; renderP2(); });
+  const sc = D.scenarios.find((s) => s.version === ver);
+  document.getElementById("f2-hint").textContent = `${ver}: ${sc.short}`;
+  document.getElementById("c-dumb-title").textContent = `${mt.name} của từng cách đánh trọng số so với bản không trọng số cùng họ, ${ver}`;
+  document.getElementById("c-dumb-sub").textContent = mt.desc + " Trung bình 3 seed.";
+  const rowsFor = (fam, v, key) => {
+    const a = fam.base, b = v.stats, d = b[key] - a[key];
+    return {
+      label: v.label, a: { v: a[key], sd: a[key + "_sd"] }, b: { v: b[key], sd: b[key + "_sd"] }, d,
+      verdict: verdict(d, a[key + "_sd"], b[key + "_sd"]),
+      tip: `<b>${esc(fam.family)} · ${esc(v.label)}</b><br>` +
+        `<span class="k">Không trọng số</span> ${mt.fmt(a[key])} ± ${key === "tpr" ? nf(a[key + "_sd"] * 100, 1) + " điểm" : nf(a[key + "_sd"], 4)}<br>` +
+        `<span class="k">Có trọng số</span> ${mt.fmt(b[key])} ± ${key === "tpr" ? nf(b[key + "_sd"] * 100, 1) + " điểm" : nf(b[key + "_sd"], 4)}<br>` +
+        `<span class="k">FPR tháng 7</span> ${pct(a.fpr)} → ${pct(b.fpr)}`,
+    };
+  };
+  const rows = famRows(ver, mt.key, rowsFor);
+  dumbbell(document.getElementById("c-dumb"), rows, {
+    label: mt.name, fmt: mt.fmt, fmtDelta: mt.fmtDelta, ref: M7[mt.key], deltaHead: "Có − không",
+  });
+  table(document.getElementById("t-dumb"), ["Cách đánh trọng số", "Không trọng số", "Có trọng số", "Chênh lệch"],
+    rows.map((r) => (r.group ? { group: r.group } : [esc(r.label), mt.fmt(r.a.v), mt.fmt(r.b.v), deltaHtml(r.d * (mt.key === "tpr" ? 100 : 1), r.verdict, mt.digits, mt.key === "tpr" ? " điểm" : "")])), [1, 2, 3]);
+
+  // bảng tổng hợp V1–V6
+  document.getElementById("t-delta-title").textContent = `Chênh lệch ${mt.name} khi bật đánh trọng số, theo phiên bản dữ liệu`;
+  let counts = { up: 0, flat: 0, down: 0 };
+  const body = [];
+  const fams = D.comparison.V1;
+  for (let fi = 0; fi < fams.length; fi++) {
+    body.push({ group: fams[fi].family });
+    for (let vi = 0; vi < fams[fi].variants.length; vi++) {
+      const cells = [esc(fams[fi].variants[vi].label)];
+      for (const ver2 of D.versions) {
+        const fam = D.comparison[ver2][fi], v = fam.variants[vi];
+        const d = v.stats[mt.key] - fam.base[mt.key];
+        const vd = verdict(d, fam.base[mt.key + "_sd"], v.stats[mt.key + "_sd"]);
+        counts[vd]++;
+        cells.push(deltaHtml(mt.key === "tpr" ? d * 100 : d, vd, mt.digits, ""));
+      }
+      body.push(cells);
+    }
+  }
+  const total = counts.up + counts.flat + counts.down;
+  document.getElementById("t-delta-sub").innerHTML =
+    `${total} cặp: <span class="up">▲ ${counts.up} tăng rõ</span> · <span class="flat">≈ ${counts.flat} ngang</span> · <span class="down">▼ ${counts.down} giảm rõ</span>. ` +
+    (mt.key === "tpr" ? "Đơn vị: điểm phần trăm." : "Đơn vị: AP.");
+  table(document.getElementById("t-delta"), ["Cách đánh trọng số"].concat(D.versions), body, [1, 2, 3, 4, 5, 6]);
+}
+
+// ---------- TRANG 3 ----------
+function renderP3Text() {
+  document.getElementById("p3-h").textContent =
+    `Khách từ 50 tuổi bị cảnh báo nhầm gấp ${nf(ageRatio, 1)} lần khách trẻ, và đánh trọng số mẫu không thu hẹp khoảng cách này`;
+  document.getElementById("p3-lede").innerHTML =
+    `Ở ngưỡng đã chốt, <b>${pct(M7.older_fpr)}</b> khách hợp lệ từ 50 tuổi bị giữ lại, so với <b>${pct(M7.younger_fpr)}</b> ở khách dưới 50 tuổi. ` +
+    `Mô hình cũng bắt gian lận ở nhóm lớn tuổi tốt hơn (${pct(M7.older_tpr)} so với ${pct(M7.younger_tpr)}): nó coi tuổi cao là dấu hiệu rủi ro nói chung. ` +
+    `BAF chỉ có nhóm tuổi làm thuộc tính nhạy cảm, nên trang này chỉ phân tích theo tuổi.`;
+  document.getElementById("p3-legend").innerHTML =
+    `<span><i style="background:var(--young)"></i>Dưới 50 tuổi (${int(M7.younger_n)} hồ sơ)</span>` +
+    `<span><i style="background:var(--old)"></i>Từ 50 tuổi (${int(M7.older_n)} hồ sơ)</span>`;
+  const ratio = M7.fpr_ratio;
+  document.getElementById("p3-explain").innerHTML = `
+    <div class="tiles">
+      <div class="tile"><div class="lbl">Tỉ lệ FPR của mô hình đã chọn</div><div class="val">${nf(ratio, 2)}</div>
+        <p class="sub"><span class="status ${ratio >= 0.8 ? "good" : "bad"}">${ratio >= 0.8 ? "✓ Đạt" : "⚠ Dưới"} ngưỡng 0,8</span></p></div>
+      <div class="tile"><div class="lbl">Khách lớn tuổi bị giữ nhầm thêm</div><div class="val">${nf((M7.older_fpr - M7.younger_fpr) * 100, 1)} điểm</div>
+        <p class="sub">so với khách dưới 50 tuổi</p></div>
+    </div>
+    <p class="foot" style="margin-top:12px">1,0 nghĩa là hai nhóm bị cảnh báo nhầm như nhau. Ngưỡng tham khảo 0,8 lấy theo quy tắc 4/5 mà công cụ kiểm định công bằng Aequitas dùng. Chỉ số này là tiêu chí công bằng chính của bộ BAF (predictive equality).</p>`;
+  table(document.getElementById("t-age"), ["Nhóm", "Số hồ sơ", "FPR", "TPR"], [
+    ["Dưới 50 tuổi", int(M7.younger_n), pct(M7.younger_fpr), pct(M7.younger_tpr)],
+    ["Từ 50 tuổi", int(M7.older_n), pct(M7.older_fpr), pct(M7.older_tpr)],
+  ], [1, 2, 3]);
+}
+function chartAge() {
+  const host = document.getElementById("c-age");
+  const H = 250, m = { t: 26, b: 34 };
+  const [s, W] = svgIn(host, H, "FPR và TPR theo nhóm tuổi");
+  const panels = [
+    ["Tỉ lệ cảnh báo nhầm (FPR)", M7.younger_fpr, M7.older_fpr, "khách hợp lệ bị giữ"],
+    ["Tỉ lệ bắt được gian lận (TPR)", M7.younger_tpr, M7.older_tpr, "vụ gian lận bị giữ"],
+  ];
+  const gap = 28, pwAll = (W - gap) / 2;
+  panels.forEach(([title, yv, ov, what], pi) => {
+    const px = pi * (pwAll + gap), ph = H - m.t - m.b;
+    const top = niceTop(Math.max(yv, ov) * 1.15, 3);
+    const y = (v) => m.t + ph - (v / top) * ph;
+    txt(s, px, 14, fitText(title, 12.5, pwAll, 620), { fill: "var(--ink)", "font-size": 12.5, "font-weight": 620 });
+    for (const t of ticks(0, top, 3)) {
+      el("line", { x1: px + 34, x2: px + pwAll, y1: y(t), y2: y(t), stroke: t === 0 ? "var(--axis)" : "var(--hair)" }, s);
+      txt(s, px + 28, y(t) + 4, pct(t, 0), { "text-anchor": "end", "font-size": 11 });
+    }
+    const inner = pwAll - 34, bw = Math.min(56, inner / 4);
+    [["Dưới 50", yv, "var(--young)"], ["Từ 50", ov, "var(--old)"]].forEach(([lab, v, col], i) => {
+      const cx = px + 34 + inner * (i === 0 ? 0.3 : 0.7);
+      el("path", { d: vbar(cx - bw / 2, y(v), bw, m.t + ph - y(v)), fill: col }, s);
+      txt(s, cx, y(v) - 6, pct(v), { "text-anchor": "middle", fill: "var(--ink)", "font-size": 12, "font-weight": 650 });
+      txt(s, cx, H - m.b + 18, lab + " tuổi", { "text-anchor": "middle", "font-size": 11.5 });
+      const hit = el("rect", { x: cx - inner * 0.2, y: m.t, width: inner * 0.4, height: ph, fill: "transparent" }, s);
+      hover(hit, `<b>${lab} tuổi</b><br>${title}: ${pct(v)}<br><span class="k">${what}</span>`);
+    });
+  });
+}
+function renderP3() {
+  segButtons("f3-ver", D.versions.map((v) => [v, v]), state.v3, (v) => { state.v3 = v; renderP3(); });
+  document.getElementById("c-fair-title").textContent = `Tỉ lệ FPR giữa hai nhóm tuổi, có và không đánh trọng số, ${state.v3}`;
+  const rowsFor = (fam, v) => {
+    const a = fam.base, b = v.stats, d = b.fpr_ratio - a.fpr_ratio;
+    return {
+      label: v.label, a: { v: a.fpr_ratio, sd: a.fpr_ratio_sd }, b: { v: b.fpr_ratio, sd: b.fpr_ratio_sd }, d,
+      verdict: verdict(d, a.fpr_ratio_sd, b.fpr_ratio_sd),
+      tip: `<b>${esc(fam.family)} · ${esc(v.label)}</b><br>` +
+        `<span class="k">Không trọng số</span> tỉ lệ ${nf(a.fpr_ratio, 2)} (FPR ≥50: ${pct(a.older_fpr)}, &lt;50: ${pct(a.younger_fpr)})<br>` +
+        `<span class="k">Có trọng số</span> tỉ lệ ${nf(b.fpr_ratio, 2)} (FPR ≥50: ${pct(b.older_fpr)}, &lt;50: ${pct(b.younger_fpr)})`,
+    };
+  };
+  const rows = famRows(state.v3, "fpr_ratio", rowsFor);
+  dumbbell(document.getElementById("c-fair"), rows, {
+    label: "Tỉ lệ FPR theo tuổi", fmt: (v) => nf(v, 1), fmtDelta: (d) => signed(d, 2), ref: 0.8, clamp: [0, 1], deltaHead: "Có − không",
+  });
+  table(document.getElementById("t-fair"), ["Cách đánh trọng số", "Không trọng số", "Có trọng số", "Chênh lệch"],
+    rows.map((r) => (r.group ? { group: r.group } : [esc(r.label), nf(r.a.v, 3), nf(r.b.v, 3), deltaHtml(r.d, r.verdict, 3, "")])), [1, 2, 3]);
+}
+
+// ---------- TRANG 4 ----------
+const FR7 = T.fraud, LG7 = T.legit, DAYS = OPS.days_per_month;
+const curve = OPS.curve.filter((p) => p.fpr <= 0.15 && p.recall > 0);
+function proj(p) {
+  const tp = p.recall * FR7, fp = p.fpr * LG7, alerts = tp + fp;
+  return { tp, fp, alerts, perDay: alerts / DAYS, net: tp * state.loss - alerts * state.cost, prec: tp / alerts };
+}
+function frozenIdx() {
+  let best = 0, bd = Infinity;
+  curve.forEach((p, i) => { const d = Math.abs(Math.log(p.threshold) - Math.log(OPS.frozen_threshold)); if (d < bd) { bd = d; best = i; } });
+  return best;
+}
+function renderP4Text() {
+  document.getElementById("p4-h").textContent =
+    `Giữ lại khoảng ${int(perDay7)} hồ sơ mỗi ngày là đủ bắt ${pct(M7.tpr, 0)} gian lận mà vẫn dưới trần ${pct(OPS.max_fpr, 0)} cảnh báo nhầm`;
+  document.getElementById("p4-lede").innerHTML =
+    `Ở ngưỡng đã chốt, tháng 7 có khoảng <b>${int(alerts7)}</b> hồ sơ bị giữ (${int(perDay7)}/ngày). Trong đó <b>${int(caught7)}</b> là gian lận thật, ` +
+    `tức cứ <b>${nf(1 / M7.precision, 1)}</b> hồ sơ rà soát thì có 1 vụ. Kéo thanh trượt để xem đánh đổi: giữ nhiều hơn thì bắt thêm gian lận, nhưng làm phiền thêm khách hợp lệ.`;
+  document.getElementById("c-ops-sub").textContent =
+    `Trục ngang: số hồ sơ phải rà soát mỗi ngày (quy mô tháng 7). Trục dọc: phần trăm gian lận bị giữ lại. Vùng xám: vượt trần FPR ${pct(OPS.max_fpr, 0)}. Mô hình ${C.version} · ${C.display_name}, seed ${OPS.seed}.`;
+  const xgb = D.comparison.V1.find((f) => f.base_method === "xgb_none").variants[0];
+  const worst = D.delta_rows.reduce((a, b) => (b.d_ap < a.d_ap ? b : a));
+  const sel = C.selection;
+  document.getElementById("recs").innerHTML = `
+    <li><div><b>Triển khai ${C.version} · ${C.display_name} không đánh trọng số, ngưỡng chốt ở tháng 6 (FPR ≤ ${pct(OPS.max_fpr, 0)}).</b>
+      <div class="ev">Tháng 7 bắt ${pct(M7.tpr)} gian lận với FPR ${pct(M7.fpr)}. AP tháng 6 chỉ kém cấu hình tốt nhất trong ${sel.n_configs} cấu hình (${sel.best_version} · ${esc(sel.best_display_name)}) ${nf(sel.gap_to_best_m6, 4)}, nhỏ hơn 1 độ lệch chuẩn giữa các seed, mà không cần điền ô trống hay nhân bản mẫu.</div></div></li>
+    <li><div><b>Chưa đưa đánh trọng số mẫu vào bản triển khai đầu tiên.</b>
+      <div class="ev">Chỉ ${D.verdict_counts.up}/${D.delta_rows.length} cặp tăng AP rõ; học trọng số kiểu meta giảm mạnh nhất (${esc(worst.label)} ở ${worst.version}: ${signed(worst.d_ap, 3)} AP). Giữ XGBoost có trọng số làm phương án dự phòng: AP tháng 7 ${nf(xgb.stats.ap, 3)} nhưng TPR ở ngưỡng ${pct(xgb.stats.tpr)}, thấp hơn mô hình đã chọn.</div></div></li>
+    <li><div><b>Bố trí năng lực rà soát khoảng ${int(Math.ceil(perDay7 / 10) * 10)} hồ sơ/ngày.</b>
+      <div class="ev">Ước tính ${int(perDay7)} hồ sơ/ngày ở ngưỡng chốt; ${pct(M7.precision)} số hồ sơ bị giữ là gian lận thật. Nếu đội rà soát nhỏ hơn, dùng thanh trượt ở trên để chọn ngưỡng theo năng lực.</div></div></li>
+    <li><div><b>Không từ chối tự động khách từ 50 tuổi; chuyển sang yêu cầu xác minh bổ sung.</b>
+      <div class="ev">FPR nhóm này là ${pct(M7.older_fpr)} so với ${pct(M7.younger_fpr)} ở khách trẻ (tỉ lệ ${nf(M7.fpr_ratio, 2)} &lt; 0,8), và không cách đánh trọng số nào kéo tỉ lệ này về trên 0,8. Theo dõi tỉ lệ FPR theo tuổi mỗi tháng.</div></div></li>
+    <li><div><b>Hiệu chỉnh lại ngưỡng mỗi tháng và huấn luyện lại khi FPR thực tế vượt ${pct(OPS.max_fpr, 0)}.</b>
+      <div class="ev">Tỉ lệ gian lận đổi từ ${pct(minMonth.fraud_share, 2)} (tháng ${minMonth.month}) lên ${pct(lastMonth.fraud_share, 2)} (tháng ${lastMonth.month}). Ngưỡng chốt ở tháng 6 cho FPR tháng 7 là ${pct(M7.fpr)}, nên hiện vẫn an toàn.</div></div></li>`;
+}
+function renderOpsTiles() {
+  const p = curve[state.opsIdx], q = proj(p);
+  const ok = p.fpr <= OPS.max_fpr;
+  document.getElementById("ops-tiles").innerHTML = `
+    <div class="tile"><div class="lbl">Hồ sơ giữ lại mỗi ngày</div><div class="val">${int(q.perDay)}</div><p class="sub">${int(q.alerts)} hồ sơ/tháng</p></div>
+    <div class="tile"><div class="lbl">Bắt được gian lận (TPR)</div><div class="val">${pct(p.recall)}</div><p class="sub">≈ ${int(q.tp)} / ${int(FR7)} vụ</p></div>
+    <div class="tile"><div class="lbl">Cảnh báo nhầm (FPR)</div><div class="val">${pct(p.fpr)}</div>
+      <p class="sub"><span class="status ${ok ? "good" : "bad"}">${ok ? "✓ Trong" : "⚠ Vượt"} trần ${pct(OPS.max_fpr, 0)}</span></p></div>
+    <div class="tile"><div class="lbl">Hồ sơ rà soát / 1 vụ gian lận</div><div class="val">${nf(1 / q.prec, 1)}</div><p class="sub">độ chính xác ${pct(q.prec)}</p></div>
+    <div class="tile wide"><div class="lbl">Thiệt hại tránh được (ròng) mỗi tháng</div><div class="val">${vnd(q.net)}</div>
+      <p class="sub">${int(q.tp)} vụ × ${vnd(state.loss)} − ${int(q.alerts)} hồ sơ × ${vnd(state.cost)}</p></div>`;
+}
+function chartOps() {
+  const host = document.getElementById("c-ops");
+  const H = 300, m = { l: 46, r: 16, t: 14, b: 36 };
+  const [s, W] = svgIn(host, H, "Đánh đổi giữa số hồ sơ giữ lại và tỉ lệ bắt được gian lận");
+  const pts = curve.map((p) => ({ p, q: proj(p) }));
+  const xmax = niceTop(Math.max(...pts.map((d) => d.q.perDay)), 5);
+  const pw = W - m.l - m.r, ph = H - m.t - m.b;
+  const x = (v) => m.l + (v / xmax) * pw, y = (v) => m.t + ph - v * ph;
+  // vùng vượt trần FPR
+  let cross = null;
+  for (let i = 1; i < pts.length; i++) {
+    const a = pts[i - 1], b = pts[i];
+    if (a.p.fpr <= OPS.max_fpr && b.p.fpr > OPS.max_fpr) {
+      const t = (OPS.max_fpr - a.p.fpr) / (b.p.fpr - a.p.fpr);
+      cross = a.q.perDay + t * (b.q.perDay - a.q.perDay); break;
+    }
+  }
+  if (cross != null) {
+    el("rect", { x: x(cross), y: m.t, width: x(xmax) - x(cross), height: ph, fill: "var(--band)" }, s);
+    txt(s, x(cross) + 8, m.t + 16, `FPR > ${pct(OPS.max_fpr, 0)}`, { "font-size": 11.5 });
+  }
+  for (const t of ticks(0, 1, 5)) {
+    el("line", { x1: m.l, x2: W - m.r, y1: y(t), y2: y(t), stroke: t === 0 ? "var(--axis)" : "var(--hair)" }, s);
+    txt(s, m.l - 8, y(t) + 4, pct(t, 0), { "text-anchor": "end", "font-size": 11 });
+  }
+  for (const t of ticks(0, xmax, 5)) {
+    txt(s, x(t), H - m.b + 18, int(t), { "text-anchor": "middle", "font-size": 11 });
+  }
+  txt(s, W - m.r, H - 2, "hồ sơ/ngày", { "text-anchor": "end", "font-size": 11 });
+  el("path", { d: "M" + pts.map((d) => `${x(d.q.perDay)},${y(d.p.recall)}`).join("L"), fill: "none", stroke: "var(--no-weight)", "stroke-width": 2, "stroke-linejoin": "round" }, s);
+  // kết quả thực tế tháng 7 (3 seed)
+  const ax = x(perDay7), ay = y(M7.tpr);
+  el("rect", { x: ax - 6, y: ay - 6, width: 12, height: 12, transform: `rotate(45 ${ax} ${ay})`, fill: "var(--data-strong)", stroke: "var(--surface)", "stroke-width": 2 }, s);
+  txt(s, ax + 12, ay + 4, `Thực tế T7: ${pct(M7.tpr)}`, Object.assign({ fill: "var(--ink)", "font-size": 11.5, "font-weight": 600 }, HALO));
+  // điểm đang chọn
+  const cur = pts[state.opsIdx];
+  const gx = x(cur.q.perDay), gy = y(cur.p.recall);
+  el("line", { x1: gx, x2: gx, y1: m.t, y2: m.t + ph, stroke: "var(--ink-3)" }, s);
+  el("circle", { cx: gx, cy: gy, r: 6, fill: "var(--no-weight)", stroke: "var(--surface)", "stroke-width": 2 }, s);
+  txt(s, gx - 10, gy - 10, `${int(cur.q.perDay)}/ngày · ${pct(cur.p.recall)}`, Object.assign({ "text-anchor": "end", fill: "var(--ink)", "font-size": 11.5, "font-weight": 600 }, HALO));
+  // lớp hover: điểm gần nhất theo trục ngang; bấm để chọn
+  const guide = el("line", { y1: m.t, y2: m.t + ph, stroke: "var(--axis)", visibility: "hidden" }, s);
+  const layer = el("rect", { x: m.l, y: m.t, width: pw, height: ph, fill: "transparent", style: "cursor:crosshair" }, s);
+  const nearest = (ev) => {
+    const b = s.getBoundingClientRect(), vx = ((ev.clientX - b.left) / b.width) * W;
+    let bi = 0, bd = Infinity;
+    pts.forEach((d, i) => { const dd = Math.abs(x(d.q.perDay) - vx); if (dd < bd) { bd = dd; bi = i; } });
+    return bi;
+  };
+  layer.addEventListener("mousemove", (ev) => {
+    const i = nearest(ev), d = pts[i];
+    guide.setAttribute("x1", x(d.q.perDay)); guide.setAttribute("x2", x(d.q.perDay)); guide.setAttribute("visibility", "visible");
+    showTip(ev.clientX, ev.clientY, `<b>${int(d.q.perDay)} hồ sơ/ngày</b><br><span class="k">TPR</span> ${pct(d.p.recall)} · <span class="k">FPR</span> ${pct(d.p.fpr)}<br><span class="k">1 vụ gian lận / ${nf(1 / d.q.prec, 1)} hồ sơ</span><br><span class="k">Bấm để chọn điểm này</span>`);
+  });
+  layer.addEventListener("mouseleave", () => { guide.setAttribute("visibility", "hidden"); hideTip(); });
+  layer.addEventListener("click", (ev) => setOps(nearest(ev)));
+}
+function setOps(i) {
+  state.opsIdx = i;
+  document.getElementById("ops-slider").value = Math.round(proj(curve[i]).perDay);
+  renderOpsTiles();
+  if (state.page === "p4") chartOps();
+}
+function renderOpsTable() {
+  const step = Math.max(1, Math.floor(curve.length / 14));
+  const rows = curve.filter((_, i) => i % step === 0).map((p) => { const q = proj(p); return [int(q.perDay), pct(p.recall), pct(p.fpr), pct(q.prec), vnd(q.net)]; });
+  table(document.getElementById("t-ops"), ["Hồ sơ/ngày", "TPR", "FPR", "Độ chính xác", "Ròng/tháng"], rows, [0, 1, 2, 3, 4]);
+}
+
+// ---------- điều hướng ----------
+const RENDER = {
+  p1: () => { chartMonthly(); chartMissing(); },
+  p2: () => renderP2(),
+  p3: () => { chartAge(); renderP3(); },
+  p4: () => chartOps(),
+};
+function show(page) {
+  if (!RENDER[page]) page = "p1";
+  state.page = page;
+  document.querySelectorAll(".tab").forEach((t) => t.setAttribute("aria-selected", String(t.dataset.page === page)));
+  document.querySelectorAll(".page").forEach((p) => (p.hidden = p.id !== page));
+  hideTip();
+  RENDER[page]();
+}
+document.querySelectorAll(".tab").forEach((t) => t.addEventListener("click", () => { history.replaceState(null, "", "#" + t.dataset.page); show(t.dataset.page); }));
+document.querySelector(".tabs").addEventListener("keydown", (e) => {
+  if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+  const tabs = [...document.querySelectorAll(".tab")], i = tabs.findIndex((t) => t.dataset.page === state.page);
+  const n = tabs[(i + (e.key === "ArrowRight" ? 1 : tabs.length - 1)) % tabs.length];
+  n.focus(); n.click();
+});
+window.addEventListener("hashchange", () => show(location.hash.slice(1)));
+let rz;
+window.addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(() => RENDER[state.page](), 120); });
+window.addEventListener("beforeprint", () => { document.querySelectorAll(".page").forEach((p) => (p.hidden = false)); Object.values(RENDER).forEach((f) => f()); });
+window.addEventListener("afterprint", () => show(state.page));
+
+// ---------- khởi tạo ----------
+document.getElementById("scope").innerHTML =
+  `Kết quả đánh giá: <b>tháng 7</b> · ${int(T.rows)} hồ sơ<br>Mô hình: <b>${C.version} · ${C.display_name} không trọng số</b>`;
+document.getElementById("foot").innerHTML =
+  `Nguồn: <code>bi_metrics.csv</code> (${D.versions.length} phiên bản × 22 cấu hình × 3 seed × 2 tháng). ` +
+  `Quy tắc: chọn cấu hình và ngưỡng ở tháng 6, báo cáo tháng 7. Đường cong ở trang 4 lấy từ mô hình demo seed ${OPS.seed} trên tháng 6. ` +
+  `Thiệt hại tính theo giả định nhập ở trang 4. Dựng lại bằng <code>python bi/build_bi.py --data bi/data_versions --out bi</code>.`;
+const lossIn = document.getElementById("in-loss"), costIn = document.getElementById("in-cost");
+lossIn.value = state.loss; costIn.value = state.cost;
+const onAssume = () => {
+  state.loss = Math.max(0, Number(lossIn.value) || 0);
+  state.cost = Math.max(0, Number(costIn.value) || 0);
+  renderKpis(); renderOpsTiles(); renderOpsTable();
+  if (state.page === "p4") chartOps();
+};
+lossIn.addEventListener("input", onAssume); costIn.addEventListener("input", onAssume);
+const slider = document.getElementById("ops-slider");
+// Thanh trượt chạy theo đơn vị hồ sơ/ngày, khớp với trục ngang của biểu đồ
+const perDays = () => curve.map((p) => proj(p).perDay);
+slider.min = 1; slider.max = Math.ceil(Math.max(...perDays()));
+slider.addEventListener("input", () => {
+  const want = Number(slider.value), pd = perDays();
+  let bi = 0; pd.forEach((v, i) => { if (Math.abs(v - want) < Math.abs(pd[bi] - want)) bi = i; });
+  state.opsIdx = bi; renderOpsTiles(); if (state.page === "p4") chartOps();
+});
+document.getElementById("ops-reset").addEventListener("click", () => setOps(frozenIdx()));
+state.opsIdx = frozenIdx(); slider.value = Math.round(proj(curve[state.opsIdx]).perDay);
+
+renderKpis(); renderP1Text(); renderP2Text(); renderP3Text(); renderP4Text(); renderOpsTiles(); renderOpsTable();
+show(location.hash.slice(1) || "p1");
+})();
+</script>
+</body>
+</html>
