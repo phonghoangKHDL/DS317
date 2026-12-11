@@ -18,11 +18,11 @@ export const LEVELS: Record<Level, { label: string; icon: typeof Eye; chip: stri
 
 export const ACTIONS: Record<Action, { label: string; short: string; key: string; icon: typeof Check; tone: string; chip: string }> = {
   approve: { label: "Duyệt mở tài khoản", short: "Đã duyệt", key: "A", icon: Check,
-    tone: "bg-good text-white hover:bg-good-ink", chip: "bg-good-soft text-good-ink" },
+    tone: "bg-good-soft text-good-ink ring-1 ring-good/25 hover:ring-good/60", chip: "bg-good-soft text-good-ink" },
   verify: { label: "Yêu cầu xác minh", short: "Chờ xác minh", key: "V", icon: HelpCircle,
-    tone: "bg-warning text-ink hover:brightness-95", chip: "bg-[#fff4d6] text-[#8a5a00]" },
+    tone: "bg-[#fff4d6] text-[#8a5a00] ring-1 ring-warning/40 hover:ring-warning", chip: "bg-[#fff4d6] text-[#8a5a00]" },
   reject: { label: "Từ chối", short: "Đã từ chối", key: "R", icon: X,
-    tone: "bg-critical text-white hover:bg-critical-ink", chip: "bg-critical-soft text-critical-ink" },
+    tone: "bg-critical-soft text-critical-ink ring-1 ring-critical/25 hover:ring-critical/60", chip: "bg-critical-soft text-critical-ink" },
 };
 
 export function LevelBadge({ level, compact = false }: { level: Level; compact?: boolean }) {

@@ -27,7 +27,7 @@ export function showValue(feature: string, raw: string | number | null | undefin
   return String(raw);
 }
 
-const pct1 = (v: number) => `${(v * 100).toLocaleString("vi-VN", { maximumFractionDigits: 1 })}%`;
+const pct1 = (v: number) => `${(v * 100).toLocaleString("vi-VN", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`;
 
 export default function QueuePage() {
   const [threshold] = useState(storedThreshold);
@@ -123,22 +123,23 @@ function Kpis({ queue, threshold }: { queue: Queue; threshold: number | undefine
   const { day } = queue;
   const done = day.flagged ? day.decided / day.flagged : 0;
   return (
-    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+    <div className="grid gap-3 sm:grid-cols-3">
       <Kpi label="Hồ sơ nộp trong ngày" value={day.n.toLocaleString("vi-VN")}
         hint="Ngày mô phỏng, lấy ngẫu nhiên từ tháng 7" />
       <Kpi label="Bị mô hình giữ lại" value={day.flagged.toLocaleString("vi-VN")}
         hint={<>{pct1(day.flagged / day.n)} số hồ sơ · ngưỡng {threshold ? "tuỳ chỉnh" : "mặc định"} {(queue.threshold * 100).toLocaleString("vi-VN", { maximumFractionDigits: 2 })}%</>} />
-      <Kpi label="Còn chờ xử lý" value={day.pending.toLocaleString("vi-VN")}
-        hint={<span className="flex flex-wrap gap-1.5">
+      <div className="rounded-2xl bg-surface px-5 py-4 ring-1 ring-black/[0.06]">
+        <div className="text-[12px] font-medium uppercase tracking-wide text-ink-3">Đã xử lý</div>
+        <div className="mt-2 text-[28px] font-semibold leading-none text-ink tabular">
+          {day.decided.toLocaleString("vi-VN")}<span className="text-[16px] font-medium text-ink-3"> / {day.flagged.toLocaleString("vi-VN")}</span>
+        </div>
+        <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-page" role="progressbar" aria-valuenow={Math.round(done * 100)} aria-valuemin={0} aria-valuemax={100}>
+          <div className="h-full rounded-full bg-brand transition-all" style={{ width: `${done * 100}%` }} />
+        </div>
+        <div className="mt-2 flex flex-wrap gap-1.5 text-[12.5px] leading-snug text-ink-2">
           {(Object.keys(ACTIONS) as Action[]).map((a) => day.by_action[a] > 0 &&
             <span key={a} className="tabular">{ACTIONS[a].short}: {day.by_action[a]}</span>)}
           {day.decided === 0 && "Chưa xử lý hồ sơ nào"}
-        </span>} />
-      <div className="rounded-2xl bg-surface px-5 py-4 ring-1 ring-black/[0.06]">
-        <div className="text-[12px] font-medium uppercase tracking-wide text-ink-3">Tiến độ</div>
-        <div className="mt-2 text-[28px] font-semibold leading-none text-ink tabular">{Math.round(done * 100)}%</div>
-        <div className="mt-3 h-2 overflow-hidden rounded-full bg-page ring-1 ring-black/[0.04]">
-          <div className="h-full rounded-full bg-good transition-all" style={{ width: `${done * 100}%` }} />
         </div>
       </div>
     </div>
@@ -294,7 +295,7 @@ function CaseView({ id, threshold, demo, onDecided, onMove }: {
                     <button key={a} disabled={busy} onClick={() => decide(a)}
                       className={`flex w-full items-center gap-2 rounded-lg px-3 py-2 text-[13.5px] font-medium transition disabled:opacity-50 ${tone}`}>
                       <Icon className="size-4" strokeWidth={2.4} /> {l}
-                      <kbd className="ml-auto rounded bg-black/10 px-1.5 text-[11px] font-semibold">{key}</kbd>
+                      <kbd className="ml-auto rounded bg-surface/80 px-1.5 text-[11px] font-semibold ring-1 ring-black/[0.08]">{key}</kbd>
                     </button>
                   );
                 })}
@@ -343,7 +344,7 @@ function ReasonBars({ title, drivers, max }: { title: string; drivers: Driver[];
             <span className="truncate text-ink">
               {label(d.feature)} <span className="text-ink-2">= {showValue(d.feature, d.value)}</span>
             </span>
-            <span className="h-2.5 rounded-full bg-page">
+            <span className="h-1.5 rounded-full bg-page">
               <span className={`block h-full rounded-full ${up ? "bg-critical" : "bg-brand"}`}
                 style={{ width: `${Math.max(4, (Math.abs(d.contribution) / max) * 100)}%` }} />
             </span>
