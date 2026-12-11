@@ -1,0 +1,2 @@
+# Model artifacts are re-created by backend/train_model.py
+backend/artifacts/

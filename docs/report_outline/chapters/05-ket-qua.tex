@@ -1,0 +1,29 @@
+\chapter{Kết quả thực nghiệm và bàn luận}
+\section{Chất lượng dữ liệu trước và sau xử lý}
+\goiy{So cùng phân vùng và cùng mẫu số trước/sau. Phân biệt mức giảm ô thiếu với tính đúng của giá trị được điền.}
+\section{Kết quả phát hiện ngoại lai và đánh giá đặc trưng làm giàu}
+\goiy{Tóm tắt khả năng xếp hạng gian lận của điểm ngoại lai khi dùng riêng. Dùng Bảng 9--10 của báo cáo làm giàu dữ liệu để so Raw với Raw cộng từng nhóm đặc trưng và cả ba nhóm, trên cùng mô hình và phân vùng. Báo AP tháng 7, chênh lệch AP và giới hạn của CI. Trình bày bảng so sánh đặc trưng riêng với bảng V1--V6. Ghi rõ số liệu lấy từ báo cáo nguồn khi mã và đầu ra gốc chưa được đối chiếu.}
+\section{Kết quả chi tiết V1--V6}
+\goiy{Đưa bảng đầy đủ theo phiên bản vào thân chương, từ bảng tổng hợp đến kết quả theo seed. Lấy số liệu từ thư mục \texttt{results/report/data\_versions}.}
+\subsection{Xếp hạng theo AP tháng 6}
+\goiy{Xếp hạng theo AP xác thực trung bình, giải thích trường hợp đồng hạng và giữa các phiên bản.}
+\subsection{Bảng tháng 7 theo phiên bản, phương pháp và seed}
+\goiy{Ghi AP và các chỉ số tại ngưỡng khóa của đúng phương pháp đã chọn. Nêu rõ seed và mẫu số của tập tháng 7.}
+\subsection{Độ ổn định qua seed và chỉ số theo nhóm tuổi}
+\goiy{Báo trung bình, độ lệch chuẩn và quy mô nhóm. Đọc FPR, TPR và chênh lệch theo tuổi cùng số lượng hồ sơ.}
+\section{Thực nghiệm bổ sung CCRW-E}
+\goiy{Trình bày đây là một thực nghiệm bổ sung. So với CW của cùng pilot, giữ riêng giao thức với bảng 22 cấu hình.}
+\subsection{Pilot V1}
+\goiy{Đối chiếu U, CW và CCRW-E theo seed. Ghi tham số đã khóa, chênh lệch AP và số liệu tháng 6, tháng 7.}
+\subsection{Khảo sát độ nhạy D1--D3}
+\goiy{Nêu các cửa sổ, ứng viên, cách khóa lựa chọn và kết quả tháng kế tiếp. Ghi rõ giới hạn do các cửa sổ chồng lấn.}
+\section{Phân tích lỗi và giải thích mô hình}
+\goiy{Dùng điểm dự đoán đã lưu và ngưỡng khóa. Trình bày lỗi theo nhóm và chỉ diễn giải trong phạm vi minh chứng.}
+\subsection{Cảnh báo sai và gian lận bị bỏ sót}
+\goiy{Đưa bảng TP, FP, FN, TN và các hồ sơ chỉ một trong hai mô hình cảnh báo. Nêu mức đánh đổi theo số hồ sơ mỗi seed.}
+\subsection{Phân tích theo nhóm tuổi và tình trạng thiếu}
+\goiy{So sánh dưới 50 và từ 50 tuổi, có và không có ô thiếu. Cảnh báo giới hạn của nhóm có ít gian lận.}
+\subsection{Mức quan trọng của thuộc tính}
+\goiy{Nêu phương pháp đo mức quan trọng và cách đọc bảng nếu có kết quả kiểm chứng. Ghi trạng thái nếu phần này chưa thực hiện.}
+\section{Quy đổi sang giá trị nghiệp vụ và đối chiếu tiêu chí chấp nhận}
+\goiy{Quy đổi thành số cảnh báo đúng, cảnh báo sai, gian lận bỏ sót. Đối chiếu ngưỡng cam kết và tránh ước tính tiền khi thiếu dữ kiện.}

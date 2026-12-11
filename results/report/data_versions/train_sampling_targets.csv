@@ -1,0 +1,7 @@
+version,missing,sampling,legit,fraud_before,fraud_after,fraud_added,actual_target_ratio,count_source
+V1,raw,none,786710,8023,8023,0,0.010198167050120121,measured
+V2,median,none,786710,8023,8023,0,0.010198167050120121,derived_from_sampling_rule
+V3,raw,ros,786710,8023,78671,70648,0.1,derived_from_sampling_rule
+V4,median,ros,786710,8023,78671,70648,0.1,derived_from_sampling_rule
+V5,median,smotenc,786710,8023,78671,70648,0.1,measured
+V6,median,smotenc,786710,8023,39336,31313,0.05000063555821078,derived_from_sampling_rule

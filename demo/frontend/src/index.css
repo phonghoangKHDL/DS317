@@ -1,0 +1,26 @@
+@import "tailwindcss";
+
+/* Palette: dataviz reference instance (light). Roles, not raw hex, in components. */
+@theme {
+  --font-sans: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --color-page: #f6f7f9;
+  --color-surface: #ffffff;
+  --color-ink: #191919;
+  --color-ink-2: #5f6368;
+  --color-ink-3: #8a8f98;
+  --color-line: #e7e7e7;
+  --color-axis: #c2c2c2;
+  --color-brand: #1b64be;
+  --color-brand-soft: #e8f1fd;
+  --color-good: #0aac23;
+  --color-good-ink: #006c10;
+  --color-good-soft: #e7f7ea;
+  --color-critical: #dc3c3d;
+  --color-critical-ink: #b42324;
+  --color-critical-soft: #fdecec;
+  --color-warning: #fbb315;
+}
+
+html { background: var(--color-page); color: var(--color-ink); }
+body { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
+.tabular { font-variant-numeric: tabular-nums; }

@@ -1,0 +1,21 @@
+\usepackage{iftex}
+\usepackage[fontsize=13pt]{scrextend}
+\usepackage[a4paper,left=3cm,right=2cm,top=2cm,bottom=2cm]{geometry}
+\ifPDFTeX
+  \usepackage{fix-cm}
+  \usepackage[utf8]{vntex}
+  \usepackage{tgtermes}
+\else
+  \usepackage{fontspec}
+  \IfFontExistsTF{Times New Roman}{\setmainfont{Times New Roman}}{\setmainfont{TeX Gyre Termes}}
+\fi
+\usepackage{graphicx,setspace}
+\setstretch{1.5}
+\renewcommand{\chaptername}{Chương}
+\renewcommand{\contentsname}{Mục lục}
+\newif\ifshownotes
+\shownotestrue % Đổi thành \shownotesfalse để ẩn ghi chú trong PDF.
+\newcommand{\goiy}[1]{%
+  \ifshownotes\noindent{\small\textbf{Gợi ý viết.} #1}\par\medskip
+  \else\mbox{}\par\pagebreak[0]\fi}
+\newcommand{\thanhvien}[1]{#1 & \hrulefill & \hrulefill\\[.45em]}

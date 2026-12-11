@@ -1,0 +1,22 @@
+{
+  "dataset": "BAF_Base",
+  "base_sha256": "7bf10a37ce07e72e14c1b09e5efee3d27261baff4facc7da767b0474dcf9b809",
+  "sources": {
+    "results/data_versions_team/full/V1/prepared/data_summary.csv": "51f98a8065faa60b6d5f922586f629840a64899e680f206ca053ff0a1a505ce0",
+    "results/data_versions_team/full/V1/V1_bi_metrics.csv": "5f53177b0facf24149e476baef96e8ea3293181b6d9f182705164b57b94a44a5",
+    "results/data_versions_team/full/V2/V2_bi_metrics.csv": "09837b0eacca820dc1a1acea1501fa0616ae78bebefba8c8972337b6cf3cf065",
+    "results/data_versions_team/full/V3/V3_bi_metrics.csv": "a68f7da555503a3dac5c9122cca5f76008fad91a84b30781935000fc50f5402f",
+    "results/data_versions_team/full/V4/V4_bi_metrics.csv": "be68809cad4c10561c78524989a7ab1df44fe085531634d5d02f2fe24fc20c26",
+    "results/data_versions_team/full/V5/prepared/data_summary.csv": "554532b96003f9796459f1eaad37e3ab736ce8c89b32b3efdcad191ec503ab7d",
+    "results/data_versions_team/full/V5/V5_bi_metrics.csv": "d68c6f9f8bd69a520dec06432724b58947971603498b65b5a559a24e19549fee",
+    "results/data_versions_team/full/V6/V6_bi_metrics.csv": "f384f004095dcd5b44d466fac9fe6c94d5a24899fa735532a2cf53f9a312f4e7",
+    "results/ccrw_e/v1_pilot/fit_20261208_205114_d30afbb5/validation_runs.csv": "76dd7be76dcd0d2ab08b96d6a44a859b6357fcf4855ff770fa4bcd90fc4f6e15",
+    "results/ccrw_e/v1_pilot/fit_20261208_205114_d30afbb5/evaluation/test_runs.csv": "b5195809bb648d1c46819a4fbda530a74af12d05b1c3e214258dec90eee6e5f7",
+    "results/ccrw_e/rolling/tune_20261208_211051_dad5787a/validation_ranking.csv": "d70214925cc0ee78047c2ed9b51405c26a4b7ec54708d2bd74462e705fe5cee6",
+    "results/ccrw_e/rolling/tune_20261208_211051_dad5787a/next_month_summary.csv": "6f17c4ce96f5f16e5c1434f6515b7ae18b89f7223fe2730038f6376170ee6eb6",
+    "results/ccrw_e/v1_pilot/fit_20261208_205114_d30afbb5/FROZEN.json": "cfb7bd6d2e78d38d623ac7f93f4f4c54b38744760fc3030bf839e090c94d38bf",
+    "results/ccrw_e/v1_pilot/fit_20261208_205114_d30afbb5/evaluation/EVALUATION.json": "5b764a38c255fe3ce07b90406da7dd4301015a3d29f27c0a72999b41f3a3d070",
+    "results/ccrw_e/v1_pilot/fit_20261208_205114_d30afbb5/evaluation/test_scores.npz": "cd5f3e4cafac82d22f869ad5e9a5e6fdf44a61827953493896d04f58432c4f78",
+    "results/ccrw_e/rolling/tune_20261208_211051_dad5787a/TUNING_LOCK.json": "616971f9e1cb95ec87883078e419fd69b41fb6e9ea8e6fd20d75b5e9e4dd6e86"
+  }
+}

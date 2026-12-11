@@ -1,0 +1,44 @@
+{
+  "version": "V1",
+  "data_path": "data/raw/Base.csv",
+  "output_dir": "results/ccrw_e/v1_pilot",
+  "split": {
+    "train_months": [0, 1, 2, 3, 4, 5],
+    "validation_month": 6,
+    "development_test_month": 7,
+    "reference_per_class": 128,
+    "reference_seed": 317
+  },
+  "domain_classifier": {
+    "type": "logistic_regression",
+    "penalty": "l2",
+    "C": 1.0,
+    "class_weight": null,
+    "max_iter": 1000,
+    "folds": 3,
+    "fold_seed": 317,
+    "k_recent": 1,
+    "ratio_floor": 0.1,
+    "ratio_cap": 10.0
+  },
+  "lightgbm": {
+    "objective": "binary",
+    "learning_rate": 0.05,
+    "num_leaves": 31,
+    "min_child_samples": 100,
+    "reg_lambda": 1.0,
+    "min_child_weight": 0.001,
+    "n_estimators": 1000,
+    "early_stopping_rounds": 50
+  },
+  "selection": {
+    "metric": "average_precision",
+    "selection_seed": 42,
+    "report_seeds": [42, 317, 2026],
+    "cw_q": ["train_prevalence", 0.1, 0.25, 0.5],
+    "ccrw_e_ess_floors": [[1.0, 1.0], [0.85, 1.0], [0.85, 0.85], [0.7, 1.0], [0.7, 0.85]],
+    "ap_tie_tolerance": 0.000001,
+    "ess_tie_metric": "min_class_ess_fraction",
+    "max_validation_fpr": 0.05
+  }
+}
