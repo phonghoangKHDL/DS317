@@ -47,15 +47,15 @@
 }
 /* Theme vỏ giao diện: chỉ đổi màu nhấn và nền, không đổi màu dữ liệu */
 :root[data-skin="graphite"] { --accent: #2f3b4c; --accent-soft: #e8ebf0; --on-accent: #ffffff; --page: #f3f4f6; --band: #eceef2; }
-:root[data-skin="plum"] { --accent: #9c2463; --accent-soft: #f8e7ef; --on-accent: #ffffff; --page: #f8f5f6; --band: #f1ecee; }
+:root[data-skin="plum"] { --accent: #c2185b; --accent-soft: #fbe3ee; --on-accent: #ffffff; --page: #fbf4f7; --band: #f6e6ee; }
 @media (prefers-color-scheme: dark) {
   :root[data-skin="graphite"]:where(:not([data-theme="light"])) {
     --accent: #c3ccd8; --accent-soft: #262d38; --on-accent: #10141a;
     --page: #0d1117; --surface: #161b22; --surface-2: #1c222b; --band: #232a34; --hair: #2a313c;
   }
   :root[data-skin="plum"]:where(:not([data-theme="light"])) {
-    --accent: #ec8ab8; --accent-soft: #3a1b2b; --on-accent: #1a0d13;
-    --page: #0f0b0d; --surface: #1b1619; --surface-2: #221b1f; --band: #2b2227; --hair: #33292e;
+    --accent: #f2609f; --accent-soft: #4a1631; --on-accent: #1a0a12;
+    --page: #100a0d; --surface: #1c1418; --surface-2: #24191f; --band: #2f1f28; --hair: #3a2731;
   }
 }
 * { box-sizing: border-box; }
@@ -1010,7 +1010,7 @@ slider.addEventListener("input", () => {
 document.getElementById("ops-reset").addEventListener("click", () => setOps(frozenIdx()));
 state.opsIdx = frozenIdx(); slider.value = Math.round(proj(curve[state.opsIdx]).perDay);
 
-const SKINS = [["graphite", "Than chì"], ["plum", "Hồng mận"], ["blue", "Xanh biển"]];
+const SKINS = [["graphite", "Than chì"], ["plum", "Hồng"], ["blue", "Xanh biển"]];
 function applySkin(k) {
   document.documentElement.dataset.skin = k;
   try { localStorage.setItem("ds317.bi.skin", k); } catch (e) { /* file:// có thể chặn lưu */ }
